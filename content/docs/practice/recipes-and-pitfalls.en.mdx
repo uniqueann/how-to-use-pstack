@@ -1,0 +1,247 @@
+---
+title: "Recipes and pitfalls: prompts worth copying"
+description: The 18 copy-ready prompt recipes from guide chapter 10, plus the 14 pitfalls chapter 10 lists and how to avoid each one.
+icon: FlaskConical
+updatedAt: "2026-12-26"
+readingTime: 11 min
+---
+
+<Callout type="info" title="Copy first, adapt second">
+This page is guide chapter 10 in English: first a set of **prompts worth copying**, then a list of **mistakes everyone makes once**. Swap in your own paths and finish conditions. The recipes are deliberately informal, because that’s how they get typed in practice, and the skills read intent fine.
+</Callout>
+
+## How to use this page
+
+- Every recipe has three parts: **the situation**, **the prompt you can copy**, and **the why or the catch**.
+- Prompts are kept verbatim from the guide; copy them as-is and adjust only paths and finish conditions.
+- Read the situation first, then copy. Not sure which skill fits? Skip to recipe 14, `/poteto-help`.
+- The order matches the guide. Each recipe works on its own; no need to read them in sequence.
+
+## Understand, design, and plan
+
+### 1. Understand an unfamiliar subsystem
+
+**Situation**: You’ve inherited initialization code you don’t know, and you want the mechanics before you ask why it broke.
+
+```text
+use /how first to understand how this initialization works. then use /why to figure out why it broke recently.
+```
+
+**Why**: Mechanics first, history second. Each skill’s report tells you which sources it searched, so you know what the answer is grounded in. See [Understand & explain](/en/docs/skills/understand/) for both skills.
+
+### 2. Restate a noisy report before touching code
+
+**Situation**: A long thread or a vague bug report arrives, and you want to confirm the agent read the same problem you did.
+
+```text
+/poteto-mode read this thread. restate the underlying issue in your own words, in plain english. don't change any code yet.
+```
+
+**Why**: A misreading shows up in the restatement, where it costs one message to correct instead of one wrong fix. Keep your own theory to yourself until the agent has stated its own. For the restatement alone, with no playbook, run `/in-your-own-words`.
+
+### 3. Sharpen a prompt before you send it
+
+**Situation**: You’re not sure your prompt asks for what a top professional would actually deliver.
+
+```text
+/sharpen write the onboarding doc for the new billing service.
+```
+
+**Why**: It names what an expert would do that you didn’t ask for, the raw material they’d start from, their methods and tools, and an outside check that the result is right. Then it hands back your prompt rewritten to be deeper, not bigger. It doesn’t do the task; send the rewrite when it reads right.
+
+### 4. Prototype before you pick
+
+**Situation**: A choice you can only settle by running it, such as layout, interaction, or density.
+
+```text
+/poteto-mode prototype a few options for the settings layout. put them behind a switcher and send me screenshots of each.
+```
+
+**Why**: You pick from things that run, not from descriptions, and the agent answers its own layout and timing questions along the way. See the [Prototype playbook](/en/docs/reference/playbook-cheatsheet/#prototype).
+
+### 5. Turn a settled design into a plan
+
+**Situation**: The design has settled and needs to become a stack of small, verifiable PRs.
+
+```text
+/poteto-mode turn this design into a plan. small verifiable PRs, each with its own proof.
+```
+
+**Why**: Ask only after the design settles. The plan is the deliverable, and it names the playbook that will execute it. Full requirements are on [Multi-phase plans](/en/docs/practice/multi-phase-plan/).
+
+### 6. Get a second opinion on a design
+
+**Situation**: A design that’s expensive to reverse, and you want another set of eyes on it.
+
+```text
+ask /arena for a second opinion on this thread and our approach
+```
+
+**Why**: Your current design becomes one candidate among several, and the synthesis tells you whether the panel found something better or confirmed what you had. It costs little next to a design that’s expensive to reverse.
+
+## Parallel checks, review, and proof
+
+### 7. Check independent slices in parallel
+
+**Situation**: Several independent packages, modules, or checks you can verify at the same time.
+
+```text
+/swarm check every package under packages/ against its check.sh. one worker per package. one report.
+```
+
+**Why**: Each worker owns one package. The parent waits for every slice and returns one `PASS`, `ISSUES`, or `BLOCKED` report instead of raw worker dumps.
+
+### 8. Review a branch skeptically
+
+**Situation**: Before a merge, you want different models to seriously try to break the change.
+
+```text
+/interrogate the whole branch, but skeptically. don't change anything yet. no nitpicks unless it's an actual bug or regression in behavior.
+```
+
+**Why**: The qualifiers do real work. “Don’t change anything yet” keeps it read-only, and the nitpick rule pre-filters the noise so the verified findings are worth your time.
+
+### 9. Fix a bug through a failing test
+
+**Situation**: A defect with a cheap local test path.
+
+```text
+/poteto-mode repro the duplicate write first. if there's a cheap test path, /tdd it. then fix and rerun.
+```
+
+**Why**: “If there’s a cheap test path” matters. Forcing a test through brittle mocks proves less than running the real command, and the playbook is allowed to say there’s no cheap path.
+
+### 10. Repro and fix a report with proof
+
+**Situation**: A user report you can reproduce in the real app.
+
+```text
+/poteto-mode repro this with /verify-<app>. if it repros on main, fix it and show me a video as proof.
+```
+
+**Why**: “If it repros on main” lets the run stop early when the bug is already gone. The video lets you check the fix before you read the diff.
+
+### 11. Prove a property tests rarely reach
+
+**Situation**: A retry queue, state machine, concurrency, or parser: something costly to get wrong that tests can’t reach in every case.
+
+```text
+/create-formal-verification-skill the retry queue. a message must never be delivered twice.
+```
+
+**Why**: You get one property checked in every case within a stated scope, a counterexample in your code’s terms if the code already breaks it, and a project skill the next agent runs on any change to that code.
+
+### 12. Vet a number before you post it
+
+**Situation**: You measured a speedup or regression and it’s about to go into a PR description or a report.
+
+```text
+/benchmark-checklist vet this 40% speedup before it goes in the pr description
+```
+
+**Why**: You get faster, slower, no measurable difference, or inconclusive, with the run count, the range, and what limits the number.
+
+## Keep the lesson, ask for help
+
+### 13. Stop correcting the same mistake
+
+**Situation**: You’re telling the agent the same correction for the third time.
+
+```text
+/correct agents keep adding new config flags without registering them in the schema
+```
+
+**Why**: The fix lands in the repo as architecture, a type, a lint, or a test, so the next agent can’t make the mistake, instead of one chat getting corrected.
+
+### 14. Ask how without starting the work
+
+**Situation**: You’re new to pstack and unsure which skill, playbook, or principle fits.
+
+```text
+/poteto-help how do i get poteto-mode to stay on every turn?
+```
+
+**Why**: You get an answer, a prompt to send, and a link to the source. Nothing runs until you send that prompt.
+
+## Step away, come back
+
+### 15. Keep a run honest while you’re away
+
+**Situation**: You’re going to bed or leaving for hours, and the task and finish condition are already in the conversation.
+
+```text
+im going to bed, keep going autonomously until every fixture passes. do not stop. keep a decision log i can audit in the morning.
+```
+
+**Why**: The full contract (four trust conditions, line-by-line breakdown, morning audit) is on [Overnight runs](/en/docs/practice/overnight/). The short form works once the task and finish condition are already in the conversation. See the [Autonomous run playbook](/en/docs/reference/playbook-cheatsheet/#autonomous-run).
+
+### 16. Redirect a drifting run
+
+**Situation**: The agent misread the goal, claimed success without proof, or started writing AI tells.
+
+```text
+i said the goal is to repro. i did not ask for a fix yet.
+```
+
+```text
+apply prove it works. show me the real output, not the build log.
+```
+
+```text
+/unslop that, no emdashes
+```
+
+**Why**: Steering prompts are one line. You rarely need more words; you need the right name, and [the 24 principles](/en/docs/principles/) are the vocabulary.
+
+### 17. Get the reply in plain words
+
+**Situation**: A technically thorough reply that you still can’t tell what it said.
+
+```text
+/bro
+```
+
+**Why**: That’s the whole prompt. `/bro` restates the last message like one human talking to another: no jargon, shorter.
+
+### 18. Catch up on a chat you left running
+
+**Situation**: You’ve been away and want a quick read on what changed in this chat and what’s waiting on you.
+
+```text
+/ketchup
+```
+
+**Why**: `/ketchup` tells you in plain words what changed since your last message, then lists each call waiting on you with its pick, evidence, and risk. It changes nothing while it reports. To watch the catch-up instead, run `/ketchup-video`: a short subtitled video of slides, with the calls waiting on you listed as text under it.
+
+## The pitfalls: chapter 10’s 14 items and how to avoid each
+
+After the recipes, guide chapter 10 lists the mistakes everyone makes once. Under `## The pitfalls` the source has 14 items; each one below gives the pitfall and how to avoid it.
+
+| Pitfall | How to avoid it |
+| --- | --- |
+| Enumerating skills in the prompt (“use `/architect`, then `/arena`, then `/interrogate`”) | State the goal and constraints. Name a skill only to override a default. A hand-written order reorders the steps the playbook already sequences, and usually drops a few. |
+| A vague finish condition (“make it better”, “work on it for an hour”) | Give `/loop` a check that can pass or fail: a command, an artifact, a number. |
+| Leading with your theory of the cause | The agent searches wherever you pointed. Ask it to restate the problem first, then share your hunch. |
+| Taking the first design | One attempt locks in the first shape the model thought of. Ask for prototypes or `/architect`, and pick from evidence. |
+| Polishing an abstract plan | Adversarial review of a plan with no code behind it invents risks that will never happen. Settle the open questions with prototypes, then review what got built. |
+| Parallel agents in one worktree | They overwrite each other, and nobody can tell which agent changed what. Use cloud agents, or say “own worktree per attempt”. |
+| Looping before you trust the loop | A loop that can’t verify its own work only makes unchecked work faster. Get the verification skill working first. |
+| Trusting an unvetted number | A warm cache or a skipped code path can fake a speedup. Run `/benchmark-checklist` before the number goes anywhere. |
+| Correcting the same mistake by hand | A correction in chat helps one run. `/correct` fixes the repo so no later run repeats it. |
+| Using `/arena` for coverage | `/arena` repeats one design or code brief, then picks a base and grafts the best parts. To partition slices or declared race arms and aggregate one report, use `/swarm`. |
+| Accepting every review comment | Bots and humans file real catches and noise in one list. `/interrogate` keeps only the findings a rerun proves and lists what it dropped and why; you can override either way. |
+| Treating `auto` as a model slug | `auto` and `inherit-parent` mean “omit the model field so the subagent inherits the parent chat model.” See [Install & setup](/en/docs/getting-started/setup-pstack/) for the roles. |
+| Reporting success off a green build | A build proves it compiles. Ask for the real command, flow, stored value, or profile, and expect that evidence in the reply. |
+| Writing a `SKILL.md` freehand | Route it through the Authoring or modifying a skill playbook so validation and review happen. |
+
+<Callout type="warn" title="Recipes are casual; checks are not">
+Prompts in the recipes can be typed casually, but the finish condition cannot be vague. Make it a command, an artifact, or a predicate that can pass or fail so `/loop` and the verification steps have something to check.
+</Callout>
+
+## Sources
+
+- [Guide 10 · Recipes and pitfalls](https://github.com/backnotprop/pstack/blob/main/docs/guide/10-recipes-and-pitfalls.md)
+- [poteto-mode SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [poteto-mode/playbooks/](https://github.com/backnotprop/pstack/tree/main/skills/poteto-mode/playbooks)
+- [Guide 07 · Run work while you sleep](https://github.com/backnotprop/pstack/blob/main/docs/guide/07-overnight.md)
+- [show-me-your-work SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/show-me-your-work/SKILL.md)

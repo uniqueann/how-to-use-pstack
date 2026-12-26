@@ -1,0 +1,208 @@
+---
+title: "Reflect & Improve: turn sessions into repo habits"
+description: Generate a personal mode with /automate-me, capture session lessons with /reflect, make repeated mistakes impossible with /correct, test skill edits blind, and keep a reviewable decision trail with /show-me-your-work.
+icon: RefreshCw
+updatedAt: "2026-12-26"
+readingTime: 14 min
+---
+
+<Callout type="info" title="Start smaller than you think">
+`poteto-mode` is one person’s style; the playbooks, routing, and model roles underneath it work just as well with yours. You don’t need many skills on day one, or even this whole plugin: prompt plainly, watch where agents fail, and add a skill or a check when **the same failure shows up twice**. This page is compiled from guide chapter 9; source links are at the bottom.
+</Callout>
+
+## The four skills on this page
+
+<SkillDetailList lang="en" ids={["reflect","correct","automate-me","show-me-your-work"]} />
+
+## Mine your history for a personal mode (`/automate-me`)
+
+```text
+/automate-me
+```
+
+You don’t describe your style; `/automate-me` reads it out of your history. It mines recent transcripts in the **active workspace** for repeated preferences: how you like replies, delegation, verification, code and prose discipline, process conventions (worktrees, commits, PRs, review and merge tooling), and meta preferences (such as whether to edit skills mid-task). Slices of history go to parallel subagents (for example, the last 2–4 weeks split into 3 slices), and the signals are cross-checked across slices: **a pattern seen in 2 or more slices is high-confidence**, while lone signals are usually dropped.
+
+It then asks you directly which patterns are really you (one or two structured multi-choice questions with 4–6 options each, multi-select, followed by one free-form question), and clusters the findings into sections such as response style, autonomy, understand first, subagents, prose and code discipline, review and verify, process, and skills. It reads only transcripts scoped to the active workspace and never scans another project’s sessions.
+
+Next it drafts `.cursor/skills/<your-name>-mode/SKILL.md` (or your harness’s project or user skill folder) through Cursor’s built-in `create-skill` flow (elsewhere `skill-creator`, or the Agent Skills format at agentskills.io), runs the draft through `/unslop`, takes your feedback, and opens a PR from a worktree so you review it like any other change. A few writing rules:
+
+- The `description` triggers on your name, `/<handle>-mode`, and “work in your style,” not generic keywords like “write code” or “review PRs.”
+- `disable-model-invocation: true` by default; turn it off only if you explicitly want the mode to apply on every turn.
+- Keep only sections where you have a specific, non-default rule. “Communicate clearly” is not a section; “short paragraphs; tables when comparing options; bullets only when items are genuinely parallel” is.
+- Write “the user” or “the human” in imperatives, not the author’s name; reference other skills by path rather than inlining them.
+- Skip the Process section if you have no process rules worth writing down; don’t force symmetry. Don’t overfit one conversation: a preference stated once and contradicted another time is noise; require multiple instances before codifying it.
+
+When your habits drift, run it again in update mode:
+
+```text
+/automate-me update my mode skill with everything since its last edit
+```
+
+Update mode mines only the history since the skill last changed (`git log -1 --format=%cI <path>`): it keeps rules you haven’t contradicted, revises ones with new evidence, and adds sections only for genuinely new patterns. A mode skill is subjective output, so vibe-check it with the user rather than running a `create-skill`-style benchmark loop; run a description-optimization loop only if trigger accuracy becomes a problem in practice. If you want a task-specific skill rather than working conventions, use `create-skill` alone; to capture one narrow workflow (say “how I write commit messages”), that’s a regular skill, not a mode skill.
+
+## Turn a session’s lessons into skill edits (`/reflect`)
+
+```text
+/reflect that took way too long. capture what we learned so the next run doesn't repeat it.
+```
+
+Run it right after a task that taught you something. `/reflect` reads the whole transcript (in the active workspace’s session directory, never another project’s), keeps only lessons that **would change a future agent’s decision**, and routes each to a concrete edit on a **skill the session used**. Signals it looks for: corrections you gave, commands and quirks the agent had to discover, context you supplied that the agent could have fetched, checks that were skipped or never run on the real artifact, and skills that should have fired.
+
+A finding stays only if it will still hold in six months, would change what a future agent does, and routes to a skill the session used. It reads that skill first and drops what the skill already says clearly; one-offs and drifting details (SHAs, versions, counts) are dropped. A skill that should have fired gets its description tuned. Anything a lint, script, or check could enforce goes to the backlog, not into prose.
+
+It then presents three buckets and **waits for your approval before editing any skill**:
+
+- **Accepted:** the problem, the proposal, and the target skill;
+- **Rejected:** the reason;
+- **Backlog:** things worth doing that belong in structure (a lint, script, or check).
+
+Approve a proposal only if it would change a future decision; one weird session is an anecdote, not a rule. It never edits skills under `plugins/cache/`. Before approval it shows the destination (`.cursor/skills/<skill>/` or `~/.cursor/skills/<skill>/` in Cursor, or your harness’s project or user skill folder); after approval it copies the skill folder there and edits the copy. It **never opens a PR or pushes**.
+
+## Make a recurring mistake impossible (`/correct`)
+
+```text
+/correct agents keep calling the database client directly instead of going through the repository layer
+```
+
+With no argument, it finds the mistake classes from history on its own. When you correct agents for the same mistake again and again, the fix belongs in the repo, not in your next prompt. `/correct` reads recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds, then groups the mistakes into classes. **A class counts once it has happened twice.** Its premise: every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles, so design the repo so a change that looks right from one file is right for the whole repo.
+
+**The fix hierarchy**, highest level that works first:
+
+1. **Eliminate it with architecture.** Give each piece of state one owner and each task one supported way; hide internals so the wrong import fails; replace hand-synced lists with one source of truth; delete old ways and dead code an agent would copy.
+2. **Enforce it with types** so the bad state can’t be written. If bad code still compiles, add a lint or CI check whose error names the file, type, or function to use instead; if the pattern is already common, fail only when a change adds more.
+3. **Test the behavior.** Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
+4. **Write docs or agent rules last**, only for judgment calls. Nothing fails when an agent skips them.
+
+Human review isn’t on the list: a reviewer who must catch the same mistake on every PR is the problem this fixes.
+
+Then it fixes the most frequent classes now, one commit each; proves each new check **fails on a real past mistake**; and runs the same command locally and in CI. Exceptions go on the offending line with a reason, an expiry date, and a human’s approval. Finally it keeps a **rule and enforcement table** in the agent instruction file pairing each rule with what enforces it. When you correct it, it fixes the mistake and adds the rule; if the rule was already there and nothing enforces it, that’s a repeat, so it fixes it at the highest level in the same change; a rule is dropped once its mistake can’t happen. The reply lists each class with its evidence, the level picked, and why a higher level didn’t work. Pair it with `/architect` when the fix is a new boundary.
+
+## Audit agent-facing prose (`/no-prose`, brief)
+
+```text
+/no-prose
+```
+
+`/no-prose` audits unstructured agent-facing markdown top-down: `AGENTS.md`, `CLAUDE.md`, rules folders, skills folders, and architecture docs. It classifies each claim, encodes mechanically enforceable claims as code, types, lints, or tests, and deletes claims that restate code or are already enforced by existing checks. If prose survives, it runs a 3-arm blinded ablation following the Eval playbook (full instructions, domain-only instructions, minimal root instructions) and deletes any text that misses the pre-registered prune bar. Installed alone, it needs `/poteto-mode` and the encode-lessons-in-structure principle skill; full steps are in [Build & Clean](/en/docs/skills/build-and-clean/).
+
+It splits the work with `/correct`: `/correct` starts from recurring agent mistakes and encodes fixes; `/no-prose` starts from existing docs, rules, and skills and deletes prose that fails blinded ablation.
+
+## Comparison: /reflect vs /correct vs /no-prose
+
+| Dimension | `/reflect` | `/correct` | `/no-prose` |
+| --- | --- | --- | --- |
+| Starting point | One task’s transcript | Repeated mistakes in repo history: commits, reverts, review comments, workaround comments | Existing agent-facing docs, rules, and skills |
+| What it solves | Turns this session’s durable lessons into edits on existing skills | Makes a mistake class impossible to repeat in the repo | Removes prose that is useless or should be enforced by code, cutting agent instruction load |
+| How | Read the whole transcript; keep only findings that change future decisions, still hold in six months, and route to a skill the session used | Group into classes (a class counts at twice); fix at architecture, then types, then a lint or CI check that names the fix, then tests, docs last; prove each new check fails on a real past mistake | Inventory and classify; encode enforceable claims as code, types, lints, or tests and delete the replaced text; run 3-arm blinded ablation on survivors; turn recurring failures into checks |
+| Output | A proposal list; after approval, edits the local copy of the skill, no PR or push | Repo changes, one commit per class, plus the rule and enforcement table in the agent instruction file | Encoding changes (types, lints, tests) and deleted docs, rules, or skills |
+| Order and bar | Waits for approval first; approve only what changes future decisions | Architecture > types > lint > tests > docs last; human review isn’t on the list | Encode first, then delete; text that misses the pre-registered bar is not kept |
+| When to use | Right after a task, to capture lessons | You’re correcting agents for the same mistake again | You want to trim the bloat in `AGENTS.md`, `CLAUDE.md`, rules, and skills |
+
+## Author a focused skill (Authoring a skill playbook)
+
+```text
+/poteto-mode write a skill for verifying database migrations in this repo
+```
+
+This matches the Authoring or modifying a skill playbook (see the [Playbook cheatsheet](/en/docs/reference/playbook-cheatsheet/#authoring-a-skill)): draft through Cursor’s built-in `create-skill` (elsewhere `skill-creator` or the Agent Skills format at agentskills.io), validate frontmatter and links, and ship through the Opening a PR playbook. Let the playbook hold the bar rather than writing a `SKILL.md` freehand: agent-facing prose has a higher bar than human prose, because an unhelpful sentence becomes an instruction some future agent follows.
+
+The playbook’s steps are short: use your skill-authoring skill; validate that `name` and `description` exist, referenced files exist, and cross-skill links resolve; write test cases if the skill is structural, skip them if it’s subjective; run Opening a PR. The writing principle is “when in doubt, delete”: keep only prose that changes a decision; tell it to do the thing and skip the reason; explain only when the rule is confusing without one; match tone to scope; point at structural sources (types, READMEs, config) per the encode-lessons-in-structure principle; delegate to other skills by path instead of restating them. Two special cases have their own generators: a skill that must drive your app and prove behavior is a verification skill, so use `/create-verification-skill` and `/maintain-verification-skill`; a skill that checks a code property with a model checker, proof, or verifier is a formal verification skill, so use `/create-formal-verification-skill` and `/maintain-formal-verification-skill` (see [Verify & Review](/en/docs/skills/verify-and-review/)).
+
+## Write docs to a standard (`/technical-writing`, brief)
+
+```text
+/technical-writing review the readme changes
+```
+
+Skills aren’t the only prose you ship. Docs, RFCs, readmes, PR descriptions, and commit messages need the standard too. `/technical-writing` applies a layered standard whose goal is prose **a tired engineer understands on the first read**. It picks the document’s mode first (tutorial, how-to, reference, explanation), then works sentence by sentence: who does what, one thought per sentence, nothing readable two ways. Use it to review what you or an agent just wrote, or name it up front when you ask for a doc. The full writing layers (Google developer style, STE instruction rules, Global English) are in [Build & Clean](/en/docs/skills/build-and-clean/).
+
+## Test a skill change blind (Eval playbook)
+
+A skill edit affects every future session, so test it like the experiment it is. The same goes for adopting someone else’s skill: check that it makes the agent better on your work before you keep it.
+
+```text
+/poteto-mode run the eval playbook on this skill change. same task for both variants, candidates stay blind.
+```
+
+When a skill keeps missing something and you know what it should do, change and test it in one task:
+
+```text
+/poteto-mode update the review skill so it flags missing migrations, and eval the change.
+```
+
+Asking for the eval up front keeps the edit honest: a fix written from one bad session tends to overfit that session, and over many edits the skill drifts. The eval catches the drift before it ships. The Eval playbook is built around one failure mode, **the observer effect**: an agent that knows it’s being evaluated behaves differently. So the blinding rules are firm:
+
+- No `eval`, `test`, `judge`, `experiment`, `rubric`, `score`, `compare`, `benchmark`, `candidate`, or `arena` in any directory, file, or prompt the candidate sees.
+- The candidate prompt looks like an organic user request: state the goal, not the meta.
+- No chain-eliciting cues: don’t ask the candidate to list which skills, principles, or files it applied. Ask for design notes generally and grade chain-following from code shape, not self-report.
+- Sanitize directory and slug names; use project-shaped names a user might pick.
+- Don’t tell the candidate other candidates exist.
+- The judge can know it’s judging, but sees outputs by sanitized label only, never by model name.
+- Comparing two variants: one judge scores both sets in a single pass on one scale, blind to which set each output came from. For pairwise judging, swap A/B order across two passes (count order flips as ties) to cancel position bias, and check whether winners are simply longer (verbosity bias).
+
+In practice it preregisters the variants, tasks, grading checks, exclusion rule, and promote threshold; pairs the variant against an unmodified control arm on identical `(task, model)` cells; adds a negative-control task or an ablation for multi-part edits; runs N parallel candidates in sanitized environments (with `k >= 2` trials per cell when variance could flip the verdict); grades deterministic checks first, then spawns one blinded judge from another vendor unless deterministic checks decide the outcome; verifies adherence and zero contamination from transcripts rather than self-report; and has you **read every candidate output yourself before accepting the verdict**. If you disagree with the judge, suspect the rubric before you suspect your judgment.
+
+## Build a bot UI (`/make-bot-ui`, brief)
+
+This is a situational skill for Grok Bot users. `/make-bot-ui` builds a small page whose buttons wake a bot over a webhook routine, for example a review queue you swipe through where each swipe asks the bot to act on that item. A server on your machine holds the webhook’s sender key, so the key never reaches the browser or the chat; the skill also covers exposing the page on Tailscale. Full constraints and key steps are in [Build & Clean](/en/docs/skills/build-and-clean/).
+
+## A decision trail for long runs (`/show-me-your-work`)
+
+```text
+/show-me-your-work catch me up on what you did last night
+```
+
+`/show-me-your-work` keeps a reviewable decision trail for long-running or unattended work: one TSV file, **one row per decision**, cells kept single-line, evidence as a pointer rather than prose.
+
+**Where it lives and what the columns are**
+
+| Item | Rule |
+| --- | --- |
+| Location | A working artifact, not committed by default: `decisions.tsv` in the work dir, or `.audit/<task-slug>.tsv` when several efforts run at once; keep it out of git. Commit it only when the work is ambitious enough that a reviewer needs the trail to trust the result |
+| `ts` | ISO8601 timestamp |
+| `phase` | The phase or workstream |
+| `decision` | What was chosen or done, one line |
+| `why` | The reason in plain words; if a principle drove it, say it plainly instead of using a jargon tag |
+| `evidence` | A link or path that proves it: commit SHA, PR number, `file:line`, or an artifact, trace, or screenshot path; never a paragraph |
+| `result` | The outcome or predicate state: `tests green`, `reverted`, `pixel-diff 0`, `INCONCLUSIVE`, `open` |
+
+**How to log:** the helper `scripts/log.sh <logfile> <phase> <decision> <why> <evidence> <result>` stamps `ts`, writes the header on first use, strips stray tabs and newlines, and prefixes any cell starting with `=`, `+`, `-`, or `@` with a single quote (a bare `printf` append works too, but mind those same bytes). Log decision points and checkpoints, not every action: a fork chosen, a unit completed with its verification result, a pivot or revert with its trigger, a blocker surfaced, a gate fixed. For loop runs, log one row per iteration. The log is **append-only**: a wrong call gets a new row that supersedes it; never edit or delete history. When a run (a pickup, a replacement agent, or a new chat) adds to a log that already has rows, its first row has phase `start`, names the `ts` range of rows it did not write, and its evidence names that run. Prefer evidence produced by committed scripts over hand-made one-offs.
+
+**Audit the log against the transcript before handing back.** Read this run’s transcript from the active workspace’s session directory (never glob across projects) and walk the rows against what actually happened: every row maps to a real decision or action; each evidence pointer resolves and shows what the row claims; a fork, pivot, or abandoned approach that shaped the work but isn’t logged is a gap, so add it. **Correct the log, not the story:** even an invented row is never edited or removed; add a row that supersedes it with what actually happened and a pointer that resolves.
+
+**Cross-model review.** Before handing back, it spawns a subagent on a model from **another vendor than the one that did the work** to read the trail and this run’s transcript. It doesn’t redo the work; it scans for what you should pay attention to: decisions logged with weak or absent evidence; verification steps skipped or claimed without proof; choices that look risky in hindsight (premature, scope-creeping, papering over a symptom); and gaps you would otherwise miss on a casual skim. **Every reply for a run that produced a trail ends with an “Attention” section:** lead with the reviewer’s model on its own line (`reviewed by <model>`), then list each flag pointing to specific rows or moments. “No flags” is a valid value; the model name is not.
+
+To read the trail yourself, go top to bottom, follow the evidence pointers, and spot-check. GitHub renders a committed TSV as a table; in a terminal use `column -s$'\t' -t decisions.tsv`. Other skills route their audit trail here by name instead of inventing a format.
+
+## How it connects to overnight runs
+
+`/show-me-your-work` is the piece that makes an overnight run **reviewable**. In the [Overnight runs](/en/docs/practice/overnight/) contract you ask for a decision log; because you’ll review the work after stepping away, `/poteto-mode` routes it through `/figure-it-out`, which designs the run’s phases and wires in the decision log. Each iteration is one change, one check, one log row; changes that didn’t help are discarded. Hillclimb also opens its decision log through `/show-me-your-work` (one row per attempt with the hypothesis, change, before and after numbers, tests, kept or reverted, and a note) and reads it before each attempt.
+
+When you’re back, ask for the run in review form:
+
+```text
+/show-me-your-work catch me up on what you did last night
+```
+
+Before handing back its summary, it spawns a reviewer on a different model family to read the trail and the transcript, and the reply ends with the Attention section. **Read that section first, then the log rows it points at**: you’re auditing decisions, not re-reading the whole night. The trail stays local by default; commit it when a reviewer needs it to trust the result. For a quick status instead of an audit, run `/ketchup` in the chat that ran the work; it reads only, says in plain words what changed since your last message, and lists each call waiting on you.
+
+## Pitfall: don’t edit a skill mid-task
+
+The guide lists this on its own: **don’t edit a skill mid-task because it’s misbehaving.** Fix it in its own PR and keep the task moving. A skill edit that ships tangled into feature work is invisible to review and impossible to evaluate.
+
+A few related reminders:
+
+- A fix written from one bad session tends to overfit it; test it blind with the Eval playbook before keeping it.
+- `/reflect` proposals wait for your approval; approving all of them defeats the filter. Approve only what would change a future decision.
+- Correcting the same mistake by hand in chat helps one run; `/correct` changes the repo.
+- Docs or rules alone don’t fail when an agent skips them, which is why they come last in the fix hierarchy. A rule that is already written with nothing enforcing it is a repeat, so add enforcement at the highest level that works.
+
+## Sources
+
+- [Guide 09 · Make it yours](https://github.com/backnotprop/pstack/blob/main/docs/guide/09-make-it-yours.md)
+- [reflect SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/reflect/SKILL.md)
+- [correct SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/correct/SKILL.md)
+- [automate-me SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/automate-me/SKILL.md)
+- [show-me-your-work SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/show-me-your-work/SKILL.md)
+- [Eval playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/eval.md)
+- [Authoring a skill playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/authoring-a-skill.md)

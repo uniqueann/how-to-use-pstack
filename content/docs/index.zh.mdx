@@ -1,0 +1,76 @@
+---
+title: pstack 实战指南 · 从 0 到熟练
+description: 一份中英双语的 pstack 非官方社区教程：60 个技能、22 个 playbook、24 条原则，以及三个交互速查工具。
+icon: Compass
+updatedAt: "2026-12-26"
+readingTime: 6 分钟
+---
+
+<Callout type="info" title="非官方社区教程 · Unofficial Community Guide">
+本站由社区维护，与 [backnotprop/pstack](https://github.com/backnotprop/pstack) 作者及 Cursor 无任何隶属关系。pstack 技能库以 MIT 协议开源；本站内容整理自源仓库的 10 章官方指南、README、`docs/harness/*` 与 60 个技能的 `SKILL.md`（同步提交 `8b6f0a1`，2026-12-24），每一处都附有源文件链接，方便你逐条核对。
+</Callout>
+
+## pstack 是什么
+
+pstack 是 Poteto 在 Cursor 团队每天用来交付高质量代码的同一套工程技能。它不是模型，也不是一个 IDE 插件那么简单——它是一组纯文本的 **Agent Skills**（`skills/<name>/SKILL.md`），可以在 Cursor、Claude Code、Codex、Pi、OpenCode、Antigravity、Hermes Agent 等 harness 里运行。
+
+它由三部分组成：
+
+| 组成 | 数量 | 作用 |
+| --- | --- | --- |
+| 功能技能 | 36 个 | 理解代码、设计、实现、验证、评审、复盘的具体工作流 |
+| 原则技能 | 24 条 | 每条只讲一条规则；`/poteto-mode` 在回复里引用，你用名字掌舵 |
+| Playbook | 22 个 | `/poteto-mode` 内部的任务路线图，不是独立技能，没有 slash 命令 |
+
+pstack 反对的是「吞吐量很高、质量很差」的 AI slop。它的目标不是写更多行，而是**写得更少、但每一行都被证明过**。
+
+## 如果只记住一件事
+
+给 agent 一个目标，再给一个能通过或失败的检查，用你自己的话说出来：
+
+```text
+/poteto-mode 导出在重试途中会写重复行。先复现，再修复并验证。
+```
+
+你不需要点名 playbook，也不用列技能清单。「先复现」和可检查的完成标准，就是 `/poteto-mode` 路由所需的全部信号：它匹配到 **Bug fix** playbook，把步骤抄进待办清单，并在对应步骤调用需要的技能。
+
+## 本站怎么读
+
+- **第一次用 pstack**：按顺序读 [pstack 是什么](/zh/docs/getting-started/what-is-pstack/) → [安装与 harness 适配](/zh/docs/getting-started/install-and-harness/) → [模型与预算](/zh/docs/getting-started/setup-pstack/) → [核心：/poteto-mode](/zh/docs/core/poteto-mode/) → [配方与避坑](/zh/docs/practice/recipes-and-pitfalls/)。
+- **已经装好，想查某个技能**：打开 [场景选技能](/zh/docs/reference/scenario-router/) 按处境找，或去 [全量技能目录](/zh/docs/reference/skills-catalog/) 搜索筛选；五篇 [技能详解](/zh/docs/skills/understand/) 按场景分组讲透每个技能的用法与示例 prompt。
+- **想调教 agent 的方向**：读 [24 条原则](/zh/docs/principles/)，记住几个名字，下次直接说「用 prove it works，给我看真实输出」。
+- **想跑长任务 / 过夜**：看 [过夜运行](/zh/docs/practice/overnight/) 与 [多阶段计划](/zh/docs/practice/multi-phase-plan/)。
+
+## 三个交互速查
+
+1. **[场景选技能](/zh/docs/reference/scenario-router/)**：把 `/poteto-help` 的路由表做成交互版，覆盖 36 个场景，点一下就能拿到推荐技能、可复制的示例 prompt 和完整用法入口；页面底部还有 8 条「跑歪了怎么办」排错对照。
+2. **安装命令生成器**：在 [安装与 harness 适配](/zh/docs/getting-started/install-and-harness/)（也在首页「四步上手」里）选择你的 harness 与安装方式，生成可直接复制的命令、调用写法与模型设置文件路径。
+3. **[预算可视化](/zh/docs/getting-started/setup-pstack/)**：选 `large` / `medium` / `small` 三档预算，实时预览 `/setup-pstack` 会写出的 `pstack-models.md`（或 Cursor 的 `.mdc`），支持复制与下载。
+
+另外还有两个速查页：[全量技能目录](/zh/docs/reference/skills-catalog/)（60 个技能，可搜索、按分组筛选、只看可单独安装）与 [Playbook 速查](/zh/docs/reference/playbook-cheatsheet/)（22 个 playbook 的触发方式与步骤）。
+
+## 官方 10 章指南 ↔ 本站对照
+
+| 官方指南章节 | 本站对应页面 |
+| --- | --- |
+| 01 Set up pstack | [pstack 是什么](/zh/docs/getting-started/what-is-pstack/) · [安装与 harness 适配](/zh/docs/getting-started/install-and-harness/) · [模型与预算](/zh/docs/getting-started/setup-pstack/) |
+| 02 Route work through `/poteto-mode` | [核心：/poteto-mode 与 22 个 playbook](/zh/docs/core/poteto-mode/) |
+| 03 Understand the code | [技能详解 · 理解与表达](/zh/docs/skills/understand/) |
+| 04 Design the change | [技能详解 · 设计与规划](/zh/docs/skills/design-and-plan/) |
+| 05 Build and clean the change | [技能详解 · 实现与清理](/zh/docs/skills/build-and-clean/) |
+| 06 Verify and ship | [技能详解 · 验证与评审](/zh/docs/skills/verify-and-review/) |
+| 07 Run work while you sleep | [实战 · 过夜运行](/zh/docs/practice/overnight/) |
+| 08 Steer with principle names | [24 条原则](/zh/docs/principles/) |
+| 09 Make it yours | [技能详解 · 复盘与改进](/zh/docs/skills/reflect-and-improve/) |
+| 10 Recipes and pitfalls | [实战 · 配方与避坑](/zh/docs/practice/recipes-and-pitfalls/) |
+
+## 内容来源与协议
+
+- 源仓库：[backnotprop/pstack](https://github.com/backnotprop/pstack)（`cursor/plugins/pstack` 的独立同步镜像，MIT）
+- 上游仓库：[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack)
+- 本站仓库：[uniqueann/how-to-use-pstack](https://github.com/uniqueann/how-to-use-pstack)（MIT）
+- 同步提交：`8b6f0a1`（2026-12-24）· 本站更新：2026-12-26
+
+<Callout type="warn" title="关于 Cursor 专属功能">
+pstack 最初为 Cursor 编写。在 Claude Code、Codex、Pi、OpenCode、Antigravity、Hermes 等其他 harness 里，遇到 Cursor 专属步骤（Automations、Bugbot、云代理等）会跳过并在回复里写一行说明；`/deslop`、`control-cli`、`control-ui` 属于另一个插件 `cursor-team-kit`，`/loop` 是 Cursor 与 Claude Code 的内建命令，都不是 pstack 技能。详见[安装与 harness 适配](/zh/docs/getting-started/install-and-harness/)。
+</Callout>

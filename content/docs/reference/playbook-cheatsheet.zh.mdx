@@ -1,0 +1,19 @@
+---
+title: Playbook 速查（22）
+description: pstack 的 22 个 playbook：什么时候匹配、怎么触发、每一步做什么。它们是 /poteto-mode 内部的步骤清单，不是独立技能。
+icon: Terminal
+updatedAt: "2026-12-26"
+readingTime: 4 分钟
+---
+
+<Callout type="info" title="Playbook 没有 slash 命令">
+Playbook 是 `/poteto-mode` 内部的步骤清单。在 `/poteto-mode` 里描述任务，它会自动匹配一个；也可以直接说触发语（例如「babysit this pr」「land the stack」「take over this branch」「pause safely」「full autopilot on this queue」「autopilot, don't merge」「run the eval playbook」）。离开 `/poteto-mode` 单独说这些短语，可能会触发 harness 自带的同名技能。
+</Callout>
+
+<PlaybookCheatsheet lang="zh" />
+
+## 来源
+
+- [poteto-mode/playbooks/](https://github.com/backnotprop/pstack/tree/main/skills/poteto-mode/playbooks)
+- [poteto-mode SKILL.md · Playbooks](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [官方指南 02 · Route work through /poteto-mode](https://github.com/backnotprop/pstack/blob/main/docs/guide/02-poteto-mode.md)

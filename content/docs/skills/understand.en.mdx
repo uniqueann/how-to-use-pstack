@@ -1,0 +1,204 @@
+---
+title: "Understand & explain: read the code before changing it"
+description: Use /how, /why, /teach, and /recall to understand the code, its history, and your own working context; start with a read-only investigation, restate the goal with /in-your-own-words, then catch up with /ketchup, /ketchup-video, and /bro.
+icon: Eye
+updatedAt: "2026-12-26"
+readingTime: 10 min
+---
+
+<Callout type="info" title="In one sentence">
+Know the code before you change it: `/how` explains what the code does now, `/why` digs up the reasons from the record, `/teach` blends both into an explanation you actually understand, and `/recall` rebuilds your own recent context on a topic. When you only need facts, run a read-only investigation and leave the code alone.
+</Callout>
+
+Editing code you don’t understand is how subtle regressions ship, and that’s as true for the agent as for you. Agents usually fail in one of two ways: they misread what you want, or they don’t have the context to do the work right. Prompt writing ([Core: /poteto-mode](/en/docs/core/poteto-mode/)) handles the first. This page handles the second.
+
+pstack gives you four ways in: `/how` explains what the code does now, `/why` digs up the reasons it’s shaped that way, `/teach` blends both into one explanation, and `/recall` rebuilds your own recent context on a topic. Each one also makes the agent explain itself in words you can check. That’s how you supervise an agent that may know the code better than you do.
+
+<SkillDetailList lang="en" ids={["how","why","teach","recall","in-your-own-words","ketchup","ketchup-video","bro"]} />
+
+## Investigate read-only before you fix
+
+When the cause is unclear, ask for findings, not a fix:
+
+```text
+/poteto-mode investigate why background jobs time out every few hours. give me what we know, what data you used, and your best hypotheses. don't change any code yet.
+```
+
+“don’t change any code yet” routes this to the [Investigation playbook](/en/docs/reference/playbook-cheatsheet/#investigation). It is read-only: it traces the code, adds `/why` for motivation questions, and returns a cited explanation (usually Overview / Key Concepts / How It Works / Where Things Live / Gotchas), or a recommendation with a tradeoffs table when the request is a choice between options. Asking “what data you used” makes the agent separate its evidence from its guesses. When the findings point at a fix, start the fix as a new task so the investigation doesn’t quietly turn into an edit.
+
+## Trace behavior with /how
+
+**When to use it**: you want to know how a piece of code works now, you want a code walkthrough before changing something, or you have a placement, ownership, or layering question (“where should this live”, “which package owns this”, “is this the right layer”). For motivation, use `/why`; `/how` covers what runs now.
+
+**How to ask**: ask the question you actually have, with the context in the question:
+
+```text
+/how do we dedupe notifications? is there an n+1 when we look up subscribers?
+```
+
+```text
+/how where should webhook signature verification live: the route or the service?
+```
+
+**What you get**: it starts one read-only general-purpose subagent that explores the codebase and writes the explanation in one pass. The output is written for a senior engineer who is unfamiliar with the area: subsystem architecture, runtime flow, key types, and the non-obvious parts, enough to walk away with a solid mental model and start working there confidently. If the scope is ambiguous, the agent states its interpretation and explores; you can redirect.
+
+**Watch out**: `/how` answers runtime behavior, not why the design was chosen. Don’t skip it because “the agent will read the code anyway.” An agent that starts editing without a traced model tends to fix the symptom at the first plausible spot. Asking `/how` first is cheaper than the second bug.
+
+## Dig up the reason with /why
+
+**When to use it**: “why does X work this way”, “why did we pick Y”, design rationale, regressions, postmortems, or data-backed thresholds.
+
+**How to ask**:
+
+```text
+/why was the retry limit set to five? does the reason still hold?
+```
+
+```text
+/why is notification dedupe on the write path instead of right before sending?
+```
+
+**What you get**: the answer comes from the record, not from reading the code and guessing. It reads the commits and PR discussions that introduced the target and each later change, and looks at other sources when that trail is thin. It cites what the authors wrote, marks the agent’s own inferences as inferences, and says what the record does not answer. “Nobody wrote down why” is itself an answer. The two skills compose: `do why first then how` is a good prompt when you suspect the history explains the mess.
+
+**Watch out**: its evidence is the record, not a code walkthrough. When the record has no answer, it says so; don’t use `/why` as a substitute for `/how`.
+
+## Actually understand it with /teach
+
+**When to use it**: a summary isn’t enough and you want to really understand a change or a subsystem. It also works on the agent’s own choices.
+
+**How to ask**:
+
+```text
+/teach me how this PR changes retries. convince me it fixes the cause and not the symptom.
+```
+
+```text
+/teach me why you implemented it this way and not with a queue. what did you trade off, and why?
+```
+
+**What you get**: it sits on top of `how` and `why`, actually runs both (for a small change, maybe just one), and weaves what they find into one plain account at your pace: a plain definition first, tied to the code in front of you, deeper where your question is, skipping what you already know. For anything with three or more moving parts it doesn’t draw one all-at-once diagram; it builds the picture up diagram by diagram. The “convince me” framing is worth reusing: it turns the explanation into an argument you can test instead of a tour. Teaching helps the agent too, because it has to read the code and back each claim with evidence instead of stating it confidently and moving on.
+
+**Watch out**: it really invokes `/how` and `/why`, so it costs more than a single explanation. Don’t reach for it just to look up one fact.
+
+## Rebuild your context with /recall
+
+**When to use it**: before starting or resuming work, to rebuild your own recent working context on a topic: “catch me up”, “what have I been working on”, “where did I leave off”.
+
+**How to ask**:
+
+```text
+/recall catch me up on the export work from last week
+```
+
+```text
+/recall my work on the virtualized list from yesterday, then read this bug report.
+```
+
+**What you get**: it reconstructs your context from your own chat history, live state, and the shared record (user reports, prior fixes, incidents), then hands back a tight current-state brief:
+
+- **Capsule**: at most 5 bullets on what the work is and where it stands overall.
+- **Threads**: one line each, with exactly one status tag: `[merged #N]`, `[open PR #N]`, `[in flight <branch>]`, `[verified, uncommitted]`, `[reverted #N]`, or `[planned, not started]`.
+- **Problems**: at most 5 recurring ones, including the symptoms users still report and any fix that shipped and was reverted.
+- **Next move**: the single most useful next action.
+
+Chat findings are cited by UUID and shared-record findings by source (PR number, ticket ID, chat permalink, error-tracker issue). It locks scope first: the window defaults to the last 7 days, the workspace defaults to the active one, and it never reads another project’s transcripts unless asked. If you already gave a full state capsule, it uses that and skips the mining.
+
+**Watch out**: `/recall` spans your recent chats on a topic. When you want to resume one specific chat, use Session pickup below.
+
+## Take over prior work: the Session pickup playbook
+
+**When to use it**: another agent (or you, last week) left a branch mid-flight. It is not a standalone skill and has no slash command; it’s a playbook inside `/poteto-mode` ([step reference](/en/docs/reference/playbook-cheatsheet/#session-pickup)).
+
+```text
+/poteto-mode take over this branch. read the decision log, figure out what's done, and continue from there. don't redo finished work.
+```
+
+**What you get**: it locates the prior trail (a transcript in the active workspace, a cloud-agent URL, or a pushed branch) and treats it as authoritative input instead of re-deriving everything from scratch. It reconstructs the branch and worktree state, what already landed, the open todos, and the decisions made; diffs done against pending, names the resume point, and does not re-run the prior repro or redo completed work. Then it routes the remaining work to the matching playbook. Finally it verifies the inherited claims against the original goal on the real artifact: a passing prior self-report is not proof. The reply says where the prior agent stopped, what was inherited versus redone (ideally nothing redone), the resume point, and the outcome.
+
+**Watch out**: don’t skip this page’s skills because “the agent will read the code anyway.” Starting to edit without a traced model tends to fix the symptom at the first plausible spot. `/how` first is cheaper than the second bug.
+
+## Restate the goal first with /in-your-own-words
+
+**When to use it**: a noisy report (a long thread, a vague bug) or a worry that the agent misread you. Make it restate what it thinks your goals are and what problem you’re trying to solve before it touches anything.
+
+**How to ask**:
+
+```text
+/in-your-own-words read this thread. restate the underlying issue in your own words. don't change any code yet.
+```
+
+To keep it as the first step of a routed task, send this instead:
+
+```text
+/poteto-mode read this thread. restate the underlying issue in your own words, in plain english. don't change any code yet.
+```
+
+**What you get**: a restatement of your goal and problem in the agent’s own words. A misreading shows up in the restatement, before any code exists, where it costs one message to correct instead of one wrong fix. Keep your own theory to yourself until the agent has stated its own; a stated guess narrows the search to wherever you pointed.
+
+**Watch out**: `/in-your-own-words` restates and nothing more, with no playbook. When the restatement should lead into the work, use the `/poteto-mode` form.
+
+## Catch up on this chat with /ketchup
+
+**When to use it**: you were away and the chat kept running, and you want to know what changed since your last message plus anything waiting on you.
+
+```text
+/ketchup
+```
+
+**What you get**: it is read-only and changes nothing. The window starts at the last message you wrote before `/ketchup`; notifications and subagent results are not your messages. It says what changed in plain words and small visuals (inline screenshots, videos, or diagrams), then gives one short summary line per thing you asked for: what came of it and whether it is done, still running, failed, or not checked. Then it lists every action item waiting on you with the call, your pick, what it changes for users, the evidence, and the risk. The reply alone is enough to decide. The reply grows with the number of items; it never cuts items to meet a word count.
+
+**Watch out**: it won’t invent a number or draw a screen it didn’t capture. If nothing happened and nothing waits on you, it says so and stops.
+
+## Watch the catch-up with /ketchup-video
+
+**When to use it**: you want the same catch-up, but as a short subtitled video of slides.
+
+```text
+/ketchup-video
+```
+
+**What you get**: it follows `/ketchup`, but shows what happened as a short subtitled video of slides, with the calls waiting on you listed as text under the video. The window starts at your last message before `/ketchup-video`. Slides use the screenshots, recordings, diffs, and data the work produced: at most 10, fewer is better, one point per slide, built on one picture that changes from slide to slide, each with a short burned-in subtitle. It is a silent landscape video, and the rendered file is checked before embedding: each slide’s frame at chat size, and its measured hold. Writing and rendering the video outside the repo is its one exception to ketchup’s read-only rule.
+
+**Watch out**: if the render fails, it says so in one line and gives you only the waiting calls.
+
+## Plain words with /bro
+
+**When to use it**: the last reply was technically thorough and you still don’t know what it said.
+
+```text
+/bro
+```
+
+**What you get**: the last message restated in plain human language, with no jargon, shorter and more simply put, like one human talking to another. `/ketchup` borrows its voice, not its task.
+
+**Watch out**: it only restates the last message. It doesn’t investigate anew or change anything; ask directly for a new question.
+
+## Which of the four to use
+
+| I want to know… | Use | What it reads | Output |
+| --- | --- | --- | --- |
+| How this code works now, or where new code should live | `/how` | The codebase (one read-only subagent) | Subsystem architecture, runtime flow, key types, non-obvious details |
+| Why it was designed this way, or where a threshold came from | `/why` | Commits and PR discussions, other sources when the trail is thin | Cited reasons that separate authors’ words from inference and say what the record doesn’t answer |
+| Really understand a change or a subsystem | `/teach` | Calls `/how` and `/why` (maybe just one for a small change) | A plain explanation built up diagram by diagram |
+| Where I left off on a topic | `/recall` | Your chat history, live state (git / gh), and the shared record | A current-state brief: Capsule, Threads, Problems, Next move |
+
+### Boundaries that are easy to mix up
+
+- **`/recall` vs Session pickup**: `/recall` rebuilds context across your recent chats on a topic. To resume one specific chat, or take over a branch another agent or last week’s you left behind, use the Session pickup playbook.
+- **`/ketchup` vs `/recall`**: `/ketchup` only covers what changed in this chat since your last message, plus the calls waiting on you. `/recall` rebuilds a topic’s state across chats and the shared record. `/ketchup-video` is the short-video version of `/ketchup`.
+- **`/in-your-own-words` vs restating under `/poteto-mode`**: the standalone skill only restates your goal and problem, with no playbook. Under `/poteto-mode`, “restate first, don’t change code” makes the restatement the playbook’s first step.
+- **`/bro` vs `/ketchup`**: `/bro` only restates the last message in plain words. `/ketchup` reports what changed in the chat and what waits on your decision, and it uses `/bro`’s voice to do it.
+
+## Sources
+
+- [Guide 03 · Understand the code before changing it](https://github.com/backnotprop/pstack/blob/main/docs/guide/03-understand.md)
+- [how SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/how/SKILL.md)
+- [why SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/why/SKILL.md)
+- [teach SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/teach/SKILL.md)
+- [recall SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/recall/SKILL.md)
+- [in-your-own-words SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/in-your-own-words/SKILL.md)
+- [ketchup SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/ketchup/SKILL.md)
+- [ketchup-video SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/ketchup-video/SKILL.md)
+- [bro SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/bro/SKILL.md)
+- [investigation playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/investigation.md)
+- [session-pickup playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/session-pickup.md)

@@ -1,0 +1,180 @@
+---
+title: 过夜运行与自主工作
+description: 官方指南第 7 章：先赢得信任再开循环、逐行拆解过夜契约、循环整晚做什么、早晨如何审计、PR 队列与多项目并行、自动化与安全暂停。
+icon: Moon
+updatedAt: "2026-12-26"
+readingTime: 14 分钟
+---
+
+<Callout type="info" title="一句话">
+先赢得信任，再交出一份包含目标、完成条件、权限和逃生出口的过夜契约。循环整晚只做「一次改动、一次检查、一行日志」；早上用 `/show-me-your-work` 审计决策，或用 `/ketchup` 快速补看。
+</Callout>
+
+这是前面全部准备的回报：一个你能信任它自己验证工作的 agent，才值得你把一个硬任务单独留给它。让过夜运行安全的不是希望，而是三样东西——可检查的完成条件、隔离的 worktree 或云代理，以及早晨能审计的决策日志。
+
+## 先赢得信任，再开循环
+
+你信不过的循环，只会更快地生产没人检查的工作，而且烂摊子每迭代一次就复利一次。在让循环自己跑之前，先确认它已经配得上这份信任：
+
+1. **你亲手做过一次这个任务**，或者看 agent 做过一次，所以你知道「好」长什么样。
+2. **agent 有你本人会用的工具和信号**：验证技能、profiler、日志。
+3. **每个阶段都能证明自己的工作**，并在没达到标准时叫停流水线。
+4. **你读过几份会话记录**，并把反复出现的失败变成了工具、技能或检查。
+
+四条全部成立之后，才让循环自主运行；在那之前，先盯着它跑。
+
+## 过夜契约
+
+一份好的交接包含目标、完成条件、权限和逃生出口，不需要很长：
+
+```text
+/poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+/loop until done. if you're truly stuck after a few hours, stop and write up why.
+```
+
+逐行拆开，看每一句买到了什么：
+
+| 契约里的句子 | 它买到了什么 |
+| --- | --- |
+| `im going to bed` | **会话级覆盖**（session override）：agent 不再停下来问你，而是继续往前做。 |
+| `done means zero old callers, all parser fixtures pass, old api deleted.` | 把目标变成每一轮迭代都能运行的检查。 |
+| `in a fresh worktree off <base>` | 让这次运行不会和你开着的其他工作撞车。 |
+| `don't ask me before committing` | 提前回答 agent 本来会卡住等你的权限问题。 |
+| `/loop until done` | `/loop` 是 Cursor 与 Claude Code 的内建唤醒机制，不是 pstack 技能；[Autonomous run playbook](/zh/docs/reference/playbook-cheatsheet/#autonomous-run) 用它按事件或心跳重新检查完成条件。 |
+| `if you're truly stuck after a few hours, stop and write up why.` | **逃生出口**：让它在一个真正的死胡同时停下并写清原因，好过八小时创造性地重新解释目标。 |
+
+因为你会在离开之后审阅这份工作，`/poteto-mode` 会把它路由给 [`/figure-it-out`](/zh/docs/skills/design-and-plan/)：它在写任何代码之前先设计这次运行的阶段，并把决策日志接进来。任务和完成条件已经在对话里时，也可以用更短的版本（见[配方与避坑](/zh/docs/practice/recipes-and-pitfalls/)里的第 15 条）。
+
+## 循环整晚做什么
+
+循环没有魔法。每一轮都是同样的顺序（官方指南用流程图表示，这里换成编号列表）：
+
+1. **检查完成条件**：当前的退出谓词满足了没有？
+2. **做最小的合理改动**：只做证据支持的那一个改动。
+3. **对真实产物验证**：跑真实命令、读实际写进去的值、看截图，不看自述。
+4. **判断有没有进展**：有进展 → 提交；没进展 → 丢弃。
+5. **写一行决策日志**：改了什么、为什么、证据在哪、结果如何。
+6. **回到第 1 步**。
+
+支撑这个循环的是四条纪律：
+
+- **一次改动、一次检查、一行日志**，每一轮都如此。
+- 没帮上忙的改动直接丢掉，不留在树上继续挂着。
+- 平台期意味着换方法，不是停下来。
+- 完成条件绝不悄悄放宽来宣布胜利。
+
+这些纪律写在 [Autonomous run playbook](/zh/docs/reference/playbook-cheatsheet/#autonomous-run) 里：第一轮迭代之前，先把退出条件写成可检查的谓词（测试全绿、复现修好、N 个 PR 都合并、像素 diff 为零）。唤醒方式按运行环境选：有事件可等（CI、合并、分支前进）就派一个 watcher 子代理在事件发生时唤醒，再用长时间心跳兜底；没有事件就按「结果值得重查」的间隔固定心跳。每轮做证据支持的最小改动，对谓词验证，前进了才提交；「可能有用」的安全带一律回退，不留在树上。途中发现的坏技能、相关 bug、flaky 验证器、评审噪音、工具故障、孤儿后续和可修的漂移，都是你的活，自己修掉，旁路修复放单独的 PR；只有不可逆操作、任何实验都决定不了的产品或偏好选择、以及真正的死胡同才留给人。
+
+## 早晨审计
+
+[`/show-me-your-work`](/zh/docs/skills/reflect-and-improve/) 是让夜间运行可审阅的关键。它维护一份 TSV 决策日志，每次决策一行，默认留在本地；当工作足够大、审阅者需要这条轨迹才敢信任结果时，再提交进仓库。
+
+| 列 | 记什么 |
+| --- | --- |
+| `ts` | ISO8601 时间戳 |
+| `phase` | 阶段或工作流 |
+| `decision` | 选了什么或做了什么，一行 |
+| `why` | 用大白话写的原因；如果某条原则驱动了它，就直接说，不写术语标签 |
+| `evidence` | 证明它的链接或路径：commit SHA、PR 编号、`file:line`，或产物 / trace / 截图路径；绝不放一段话 |
+| `result` | 结果或谓词状态：`tests green`、`reverted`、`pixel-diff 0`、`INCONCLUSIVE`、`open` |
+
+默认位置是工作目录下的 `decisions.tsv`；多个运行共用一个目录时放在 `.audit/<task-slug>.tsv`，留在 git 之外。日志只追加：错的判断用新的一行覆盖，不编辑也不删除历史。
+
+日志用大白话写，像你告诉同事自己做了什么：具体动作，不写 AI 腔或抽象术语。它记录的是决策点和检查点——选了哪个分叉、一个单元连同验证结果完成、一次带触发原因的改变方向或回退、一个被暴露的阻塞、一个被修好的闸门——而不是每个动作；循环运行每轮一行。
+
+回来后，让 agent 以审阅形态汇报：
+
+```text
+/show-me-your-work catch me up on what you did last night
+```
+
+在交回总结之前，这个技能会另起一个**不同模型家族**的审阅者，去读决策轨迹和本次会话记录；回复最后以 **Attention** 段落收尾，列出最值得你细看的地方（第一行单独写审阅所用的模型，格式是 `reviewed by <model>`）。先读 Attention，再顺着它指到的日志行去看。你审计的是决策，不是重读一整夜。
+
+只想要快速状态、不做完整审计时，在跑了这项工作的那个会话里运行 [`/ketchup`](/zh/docs/skills/understand/)：它只读，用大白话告诉你「上次你发言之后变了什么」，附上工作产生的截图和小图；然后列出每一件等你拍板的事（合并、批准、在两个选项里选一个），给出它的建议、证据和风险，让你只看回复就能决定。想用看的，换 `/ketchup-video`。
+
+## 队列而不是单任务
+
+上面的契约是「一个任务 → 一个完成条件」。有些夜晚装的不止这些：一队互相独立的改动，或者一整个工程。两个 playbook 和一个技能把同样的信任放大到这种规模。
+
+| 模式 | 它做到哪一步 | 什么时候选它 |
+| --- | --- | --- |
+| [Autopilot-full](/zh/docs/reference/playbook-cheatsheet/#autopilot-full) | 把一队独立 PR 一路带到合并 | 你想早上看到它们已经合并；只有没写过代码的验证 swarm 的干净裁决，才授权合并 |
+| [Autopilot-stack](/zh/docs/reference/playbook-cheatsheet/#autopilot-stack) | 同样的流程，但去掉合并，停在「已验证且绿」 | 你想在合入任何东西之前亲眼过一遍，早上自己 land |
+| 整个 program | 没有专属 playbook，路由给 `/figure-it-out` 设计一次严谨的运行 | 跨很多包的大迁移这类大型、跨切面的工作 |
+
+**Autopilot-full** 里，每个 PR 有一个 owner agent，从构建一路负责到合并；owner 不能凭自己的裁决合并。owner 默认并行、各自从主干出发、不叠栈，所以每个 PR 都独立落地。代码在清理掉 slop 与注释、达到 code-ready head 后，由一队全新的验证者（swarm）去检查；之后的 rebase 或小修只派一个全新验证者，只有出现新行为或很大的新 diff 时才再跑一次完整 swarm。只有针对即将合入的那个 patch 的干净裁决，才授权合并：
+
+```text
+/poteto-mode full autopilot on this queue. each item is independent. i want them merged by morning.
+```
+
+**Autopilot-stack** 就是去掉合并的 Autopilot-full。你醒来看到的是每个都已验证且绿的 PR，每个都带着裁决，由你审阅并合入。只有当一个 PR 确实建立在另一个 PR 上时，它才叠在那个 PR 上。交回之后，没有操作者发话谁也不能 push；每次循环心跳的 prompt 都点名这个 playbook，让每个 tick 都看到不合并的规则。想合入前用自己的眼睛看一遍，就选它：
+
+```text
+/poteto-mode autopilot these five changes, but don't merge. i'll land them in the morning.
+```
+
+**整个 program**，比如一次跨很多包的迁移，没有自己的 playbook。`/poteto-mode` 把大型或跨切面的工作路由给 `/figure-it-out`，由它设计一次严谨的运行：
+
+```text
+/poteto-mode migrate every package to the new store. own it until each one is converted and merged. i'll check in twice a day.
+```
+
+## 多项目并行
+
+一个 [Cursor Project](https://cursor.com/blog/projects) 给一个 coordinator agent 一条持久的线程。coordinator 自己不写代码；它指挥子代理，子代理默认跑在云上，所以合上笔记本，工作也能继续。给 coordinator 的 prompt 也以 `/poteto-mode` 开头，它派出的子代理就会照着 playbook 做。它启动的每个 agent 第一件事都是读 [`worker.md`](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/worker.md)，所以 worker 会守住 kickoff 里的标准，能自己决定的可逆选择不问你，并把 PR 开成 ready for review。
+
+几个有用的习惯：
+
+- 给每一摊工作单独建一个 Project：一个功能、一次迁移、一次性能冲刺、一轮技术债清理。多个 Project 可以并排跑。
+- 把相关的会话（包括已经结束的）拖进 Project，它们会成为里面每个 agent 的上下文。
+- 每个 PR 合并前都过一遍验证 swarm，再把队列交给 Autopilot-stack 或 Autopilot-full。
+- 让 coordinator 交一份有数据支撑的计划；开放问题先用原型回答，再来问你。
+
+一个 prompt 可以承载整个 Project，从调研一直到执行：
+
+```text
+/poteto-mode refactor this repo so its architecture is more agent friendly. use /correct and /architect on past commits and review comments to find the mistakes agents make most here. use /recall for context from past chats. answer open questions with prototypes instead of asking me. come back with a plan backed by real data. once i approve it, run it with autopilot-stack or autopilot-full, and ask me which.
+```
+
+## 让循环自己启动
+
+上面每个循环都还在等你去启动它。定时或事件驱动的自动化省掉这一步。软件维护天然分成适合这种流水线的阶段：分诊一份报告、复现它、修复它、验证修复。两条规则让这样的流水线可信：
+
+- **每个阶段都能叫停流水线。** 分诊可以判定报告是预期行为，复现可以复现不出来，修复者可以判断改动风险太高。这些结果都有用，因为它们把坏工作挡在下一阶段之外——越晚撤销，代价越高。
+- **每个阶段都交出证据。** 复现阶段附上坏状态的截图和视频，修复阶段附上前后的证明。这样人类在读到第一行代码之前，就能检查 agent 修的是不是对的东西。
+
+pstack 以休眠的 automation pack **benny** 提供了这套东西，面向 Slack 的问题报告：一条自动化分诊每份报告，另一条复现确认的 bug，还可能准备一个小的草稿修复。把 agent 指向这个 pack 的 [`FOR_AGENTS.md`](https://github.com/backnotprop/pstack/blob/main/automations/benny/FOR_AGENTS.md) 并给出目标仓库名，就能完成设置。benny 跑在 Cursor automations 上，所以是 Cursor 专属。
+
+## 安全暂停（Pause safely）
+
+想主动停下这次运行，就明确告诉 agent 暂停，或者说你马上要断网、要重启 Cursor。[Pause safely playbook](/zh/docs/reference/playbook-cheatsheet/#pause-safely) 会做完当前一步或从这一步退出，提交一个 work-in-progress 检查点，并写一份续跑说明。新开一个会话后，由 [Session pickup playbook](/zh/docs/reference/playbook-cheatsheet/#session-pickup) 从这份说明接上。说「继续」永远不会触发暂停。
+
+它的要求可以压成四句：
+
+1. **在安全边界停**：做完或退出当前的原子步骤，不再开新事，取消所有嵌套子代理。
+2. **不为了暂停做任何不可逆操作**：没开的 PR 不开，没 push 的不 push。
+3. **让工作落盘**：未提交的改动做成一个清晰的 `wip:` 提交留在当前分支；如果树是坏的，就在提交正文里用一行说明。
+4. **续跑说明写在会话外**：意图、正在做什么、进度与已验证内容、当前状态、下一步、关键文件、坑；已经有 `show-me-your-work` 轨迹就指向它，不重复写。
+
+## 坑：时长不是完成条件
+
+<Callout type="warn" title="时长不是完成条件">
+「做这个做 4 小时」没有给 agent 任何可检查的东西，你醒来得到的会是四小时的动作，而不是一个结果。给 `/loop` 一个能通过或失败的谓词。
+</Callout>
+
+## 来源
+
+- [官方指南 07 · Run work while you sleep](https://github.com/backnotprop/pstack/blob/main/docs/guide/07-overnight.md)
+- [Autonomous run playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/autonomous-run.md)
+- [Autopilot-full playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/autopilot-full.md)
+- [Autopilot-stack playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/autopilot-stack.md)
+- [Pause safely playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/pause-safely.md)
+- [Session pickup playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/session-pickup.md)
+- [show-me-your-work SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/show-me-your-work/SKILL.md)
+- [ketchup SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/ketchup/SKILL.md)
+- [figure-it-out SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/figure-it-out/SKILL.md)
+- [worker.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/worker.md)
+- [benny automation pack](https://github.com/backnotprop/pstack/tree/main/automations/benny)

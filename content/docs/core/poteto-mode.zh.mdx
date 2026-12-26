@@ -1,0 +1,221 @@
+---
+title: 核心：/poteto-mode 与 22 个 playbook
+description: /poteto-mode 如何把任务匹配到 22 个 playbook、把步骤抄进待办并按需调用技能；怎么写一条好 prompt、怎么让模式常驻、怎么并行与离开。
+icon: Crown
+updatedAt: "2026-12-26"
+readingTime: 12 分钟
+---
+
+<Callout type="info" title="一句话">
+`/poteto-mode` 是 pstack 的前门。你给它一个目标，它匹配 22 个 playbook 之一，把那个 playbook 的步骤抄进待办清单，再在步骤需要时调用其他技能。
+</Callout>
+
+## 你的 prompt 会经历什么
+
+1. **读原则**：`poteto-mode` 在任务开始时读 24 条原则的索引；应用到的每一条都要在回复里点名，并说明它改变了哪个决定。
+2. **匹配 playbook**：只读问题 → Investigation；缺陷 → Bug fix；新行为 → Feature；只改结构 → Refactoring；有测量值的慢 → Perf issue；大型、跨切面或无人值守 → `figure-it-out` 或对应 playbook。
+3. **抄步骤进待办**：匹配到的 playbook 的步骤成为待办清单的前几项。
+4. **按步骤调用技能**：例如 Bug fix 会先复现、二分定位、跨函数边界时调用 `architect`、用 `tdd` 落失败测试、最后走「开 PR」；评审时可能调用 `interrogate` 或 `arena`。
+5. **用证据收尾**：按「证明它有效」原则对真实产物验证，回复里带真实命令输出、写进去的值、截图或视频。
+
+## 说目标，不说仪式
+
+你不需要写规格书。说清哪里不对或你想要什么，再加上任何能帮 agent 省时间的已知信息：
+
+```text
+/poteto-mode 重试后用户收到两条通知。先复现，再修复并验证。
+```
+
+这是一条 Bug fix prompt。「先复现」是真实约束，不是客套，playbook 会遵守它。看着待办清单被 Bug fix 的步骤填满。
+
+### 一条好 prompt 里的五件事
+
+每件事一句话就够：
+
+- **目标**：说清哪里不对，或你想要什么。
+- **验收标准**：必须能通过或失败。「做得更好」「干一小时」不是检查。
+- **想看到的证据**：真实命令输出、流程视频、写进去的值、前后对比数字。
+- **你已知的信息**：症状、复现步骤、日志行、链接——省掉 agent 的搜索。
+- **真实约束**：「先复现」「先别改任何代码」「零行为变化」「让我先审再继续」都会改变 agent 的行为。
+
+五件事都有的例子：
+
+```text
+/poteto-mode csv 导出从昨天部署后开始丢最后一行。失败的 job id 是 4812。先复现，再修复。完成标准：60k 行的夹具每一行都导出。给我看修复前后的行数。
+```
+
+两件值得**不写**的事：
+
+- **怎么做**：说清要达成什么，给 agent 留出找到更好路径的空间。列技能清单也一样，见下面的坑。
+- **你猜的原因（一开始）**：说出猜测会把搜索范围缩到你指的那个点。先让 agent 复述问题，再分享你的直觉。
+
+### 先复述，再动手
+
+面对嘈杂的报告（长帖、模糊的 bug），把复述作为第一步：
+
+```text
+/poteto-mode 读完这个帖子。用你自己的话复述底层问题。先不要改任何代码。
+```
+
+错读会在复述里暴露，此时纠正只花一条消息，而不是一次错误的修复。只要复述、不要 playbook 时，用 `/in-your-own-words`。
+
+### 发之前先磨 prompt
+
+不确定 prompt 是否对准时，先跑 `/sharpen`：
+
+```text
+/sharpen 给新的计费服务写一份上手文档。
+```
+
+它会说出顶尖专家会做而你没要求的事、他们会从什么原始素材起步、用什么方法和工具、以及除了你和 agent 之外还有什么能证明结果是对的；然后把你的 prompt 重写成「更深而不是更大」的版本。它不做任务。读完重写版，再配上 `/poteto-mode` 发出去。
+
+当你连自己想要什么词都说不清时，先跑 `/reframe`：
+
+```text
+/reframe 设置页有些字段立即保存，有些要提交才保存，用户会丢编辑。
+```
+
+它给出 8–12 个按影响力排序的专业术语（含 2–3 个从邻近领域借来的词，并说明类比在哪里失效），每个都对应你描述里的哪部分、哪个真实项目用过（链接经核对）、以及它能让你向 agent 要求什么；然后用新词重写你的描述。
+
+## 短跟进就够了
+
+对话里已经有上下文时，prompt 可以缩到几乎为零：
+
+```text
+/poteto-mode do it
+```
+
+```text
+continue
+```
+
+```text
+keep going until done
+```
+
+短句能工作，是因为 playbook 撑着结构，而 Custom Mode 让 `/poteto-mode` 一直留在上下文里。你的话带意图，技能带严谨。
+
+## 换任务时说「new task」
+
+长对话会积累上一个任务的上下文。换话题时说出来：
+
+```text
+/poteto-mode new task. 查清为什么退出登录后缓存条目还在。先不要改任何代码。
+```
+
+「new task」让 `/poteto-mode` 重新匹配，而不是继续上一个 playbook；「先不要改任何代码」把这次钉在 Investigation。没有这两句，一个正处在 Feature 中途的模式容易把你的问题当成下一个功能步骤。
+
+## 让 /poteto-mode 常驻
+
+`/poteto-mode` 是否持续生效，取决于你怎么启动它：
+
+- **按 Enter**：技能只附加到这一条消息，随着对话推进逐渐淡出。
+- **按 Option+Enter（Mac）或 Alt+Enter（Windows）**，或在技能条目里选「Use as Mode」：它成为 **Custom Mode**，每一轮都留在上下文里，直到你退出该模式；它不会出现在闲聊轮次里。
+- Cursor 的文档把 Custom Modes 列在 Agents Window 与 CLI 里。在其他 harness（Claude Code、Codex 等）里，每个新任务开头再写一次 `/poteto-mode`（Claude Code 是 `/pstack:poteto-mode`）。
+
+## 并行工作：给每个 agent 自己的机器
+
+如果在同一台电脑、同一个仓库上跑多个 agent，它们会抢工作树、端口和构建产物。
+
+- **最干净的隔离是云子代理**：每个有自己的 VM 和分支，可以装依赖、跑 app、录视频而不碰你的机器。在任务前输入 `/in-cloud`，或让父会话把工作交给云子代理（其他 harness 映射为独立 worktree）。
+- **必须留在本地时**，提前要一个 worktree：
+
+```text
+/poteto-mode new task. 从 <base> 拉一个新 worktree 开分支，然后把解析器改动移植过去。
+```
+
+- **清理 worktree**：磁盘紧张时问：
+
+```text
+/poteto-mode 什么在吃我的磁盘？把能安全清理的 worktree 清掉。
+```
+
+Worktree cleanup playbook 会按合并状态、未提交改动和仍在用它的会话给每个 worktree 分类，只删证据能放行的；有未提交改动的会停下来等你决定。
+
+## 离开时把「完成」说清楚
+
+离开时，说清 done 是什么，然后走：
+
+```text
+/poteto-mode 我要走开了。继续做到迁移检查报告零旧调用方。把决策记下来。
+```
+
+之后要审阅的工作会路由到 `/figure-it-out`，它设计运行的阶段并保留 `/show-me-your-work` 决策日志。完整的过夜契约见[过夜运行](/zh/docs/practice/overnight/)。
+
+<Callout type="warn" title="坑：不要在 prompt 里枚举技能">
+「先用 /architect，再 /arena，再 /interrogate……」会打乱 playbook 已经排好的步骤，通常还会漏掉几步。说目标与约束；只有想覆盖某个默认选择时才点名技能。
+</Callout>
+
+<div id="playbooks" className="scroll-mt-24" />
+
+## 22 个 playbook
+
+Playbook 是 `/poteto-mode` 内部的步骤清单，**不是独立技能，没有 slash 命令**。在 `/poteto-mode` 里描述任务就会选中一个；也可以直接说触发语。点名字看每个 playbook 的完整步骤（[Playbook 速查](/zh/docs/reference/playbook-cheatsheet/)）。
+
+### 调查与取证
+
+| Playbook | 什么时候匹配 | 产出 |
+| --- | --- | --- |
+| [Investigation](/zh/docs/reference/playbook-cheatsheet/#investigation) | 只读问题、病因不明、说「先别改代码」 | 带引用的解释或带权衡表的建议 |
+| [Runtime forensics](/zh/docs/reference/playbook-cheatsheet/#runtime-forensics) | 活体症状：泄漏、空转 CPU、偶发故障 | 带源码位置的诊断（给活进程打点） |
+| [Trace forensics](/zh/docs/reference/playbook-cheatsheet/#trace-forensics) | 已有 cpuprofile / trace / heapsnapshot / spindump | 从固定产物得出的诊断 |
+
+### 实现与重构
+
+| Playbook | 什么时候匹配 | 产出 |
+| --- | --- | --- |
+| [Bug fix](/zh/docs/reference/playbook-cheatsheet/#bug-fix) | 缺陷 + 可检查的完成标准 | 复现 → 二分定位 → 修复 → 同面验证 → PR |
+| [Feature](/zh/docs/reference/playbook-cheatsheet/#feature) | 新行为 + 什么不能变 | 设计 → 委派实现 → 验证 → 小 commit |
+| [Refactoring](/zh/docs/reference/playbook-cheatsheet/#refactoring) | 只改结构、不改行为 | 钉行为契约 → 小步重塑 → 等价验证 |
+| [Perf issue](/zh/docs/reference/playbook-cheatsheet/#perf-issue) | 给出测量值而不是印象 | 基线 trace → 按口诀优化 → 前后对比 |
+| [Hillclimb](/zh/docs/reference/playbook-cheatsheet/#hillclimb) | 持续改进同一个指标到目标 | 冻结测量骨架 → 一次一个假设 → 保留或回滚 |
+| [Prototype](/zh/docs/reference/playbook-cheatsheet/#prototype) | 说「prototype 几个选项」 | 临时目录里可切换的变体 + 截图 / 计时 |
+| [Visual parity](/zh/docs/reference/playbook-cheatsheet/#visual-parity) | UI 迁移要求逐像素一致 | 基线截图 → 逐组件迁移 → 图像 diff 为零 |
+
+### 交付与 PR 队列
+
+| Playbook | 什么时候匹配 | 产出 |
+| --- | --- | --- |
+| [Opening a PR](/zh/docs/reference/playbook-cheatsheet/#opening-a-pr) | 每个 playbook 收尾时调用 | 小而有序的提交 + 一页简报正文的 ready PR |
+| [Babysit](/zh/docs/reference/playbook-cheatsheet/#babysit) | 「babysit this pr」「check on pr 123」 | 冲突 → 评论 → CI 逐个清到 merge-ready（不合并） |
+| [Shipping](/zh/docs/reference/playbook-cheatsheet/#shipping) | 「land the stack」 | 逐个独立验证 → 从底部连续已验段一次合一个 |
+| [Autopilot-full](/zh/docs/reference/playbook-cheatsheet/#autopilot-full) | 「full autopilot on this queue」 | 每个 PR 一个 owner，验证 swarm 通过后自动合并 |
+| [Autopilot-stack](/zh/docs/reference/playbook-cheatsheet/#autopilot-stack) | 「autopilot, don't merge」 | 同 Autopilot-full，但停在已验证，由你合并 |
+
+### 自动化与长任务
+
+| Playbook | 什么时候匹配 | 产出 |
+| --- | --- | --- |
+| [Autonomous run](/zh/docs/reference/playbook-cheatsheet/#autonomous-run) | 「我要睡了，继续做到…」「keep going until done」 | 可检查的退出条件 + 每轮最小改动 + 决策日志 |
+| [Session pickup](/zh/docs/reference/playbook-cheatsheet/#session-pickup) | 「take over this branch」 | 读前序轨迹 → 重建状态 → 从续跑点继续 |
+| [Pause safely](/zh/docs/reference/playbook-cheatsheet/#pause-safely) | 「pause safely」「我快断网了」 | wip 提交 + 会话外的续跑说明 |
+| [Multi-phase plan](/zh/docs/reference/playbook-cheatsheet/#multi-phase-plan) | 「turn this design into a plan」 | 按 PR 分段的计划文件（含依赖图与验证盒子），不开工 |
+| [Worktree cleanup](/zh/docs/reference/playbook-cheatsheet/#worktree-cleanup) | 「什么在吃我的磁盘？」 | 审计分类 → 只删确认集合 → 报告回收空间 |
+
+### 技能与评测
+
+| Playbook | 什么时候匹配 | 产出 |
+| --- | --- | --- |
+| [Authoring a skill](/zh/docs/reference/playbook-cheatsheet/#authoring-a-skill) | 「write a skill for `<workflow>`」 | 校验过的技能 + PR |
+| [Eval](/zh/docs/reference/playbook-cheatsheet/#eval) | 「run the eval playbook」 | 盲评设计：脱敏、匿名、单评委同尺度打分 |
+
+## poteto-mode 的几条硬规矩
+
+这些规矩写在 `poteto-mode` 的 Non-negotiables 里，贯穿每个 playbook：
+
+- **第一条消息先复述目标**：复述用户的目标与满足它的最小改动，然后继续。每个子代理 brief、PR 的 `## Why` 与最终报告都以目标开头。
+- **启动任何子代理**：第一行是 `Read <path>/worker.md before anything else.`，让操作者的规则传到另一个 agent。
+- **能跑一下解决的问题就做原型**，不要问。
+- **写代码先命名数据形状**；跨函数边界 → `architect`；扇出 → `swarm`；同题竞争 → `arena`；有争议的设计 → `interrogate`。
+- **文案（包括回复）→ `unslop`**；文档、PR 描述、提交信息 → `technical-writing`。
+- **提交前 → `/deslop`**（来自 `cursor-team-kit`；没有就自己重读 diff 清 slop）；评审前 → `no-comments`。
+- **交付 UI / IDE / CLI → `control-ui` / `control-cli`**（同样来自 `cursor-team-kit`；没有就用 Playwright / CDP、tmux / PTY）。
+- **测量得到的数字 → `benchmark-checklist`**。
+- **PR 状态 → Babysit playbook**，不是 Cursor 内建的 babysit 技能；合并绿色栈 → Shipping playbook。
+- **长时或无人值守工作 → `show-me-your-work`**。
+
+## 来源
+
+- [poteto-mode SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [官方指南 02 · Route work through /poteto-mode](https://github.com/backnotprop/pstack/blob/main/docs/guide/02-poteto-mode.md)
+- [poteto-mode/playbooks/](https://github.com/backnotprop/pstack/tree/main/skills/poteto-mode/playbooks)

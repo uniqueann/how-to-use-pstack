@@ -1,0 +1,256 @@
+---
+title: 验证与评审：证明它有效，再把 PR 送到可合并
+description: 完成条件与检查匹配、/blast-radius、/benchmark-checklist 七问、项目验证技能与形式化验证技能的生成与维护、/statechart，以及 /arena、/swarm、/interrogate 的分工和交付 playbook。
+icon: ShieldCheck
+updatedAt: "2026-12-26"
+readingTime: 16 分钟
+---
+
+<Callout type="info" title="能编译不算证据">
+「能编译」不是证据。验证通常是 agent 工作里最慢的一步，因为它常常在等人；让 agent 自己能验证，你就不再是瓶颈。跳过验证、只增加 agent，只会得到更多没检查过的工作要你审。本页整理自官方指南第 6 章，原文链接见页尾。
+</Callout>
+
+## 本页的十个技能
+
+<SkillDetailList lang="zh" ids={["arena","swarm","interrogate","blast-radius","create-verification-skill","maintain-verification-skill","create-formal-verification-skill","maintain-formal-verification-skill","statechart","benchmark-checklist"]} />
+
+## 先把完成条件写进第一条 prompt
+
+把「什么算做完」放进第一条 prompt，用什么词都行：
+
+```text
+/poteto-mode 给这条命令加 json 输出。文本输出保持逐字节一致，json 能解析，两种形式都在示例项目上跑过。给我看证据。
+```
+
+这样 agent 就有三个能跑的检查，而不是一种需要迎合的心情。回复回来时应带着确切的命令与输出；如果某个检查跑不了，好的回复会说「inconclusive」。**没有证据却很自信的回复，是警告信号。**
+
+按改动类型匹配检查：
+
+| 改动类型 | 用什么检查 |
+| --- | --- |
+| CLI | 跑真实命令 |
+| UI | 在运行中的 App 里走一遍被改的流程；要求逐像素一致时，用 [Visual parity](/zh/docs/reference/playbook-cheatsheet/#visual-parity) playbook 对比冻结基线的截图 |
+| 解析器或迁移 | 重放一份保存的输入 |
+| 性能 | 对比前后的 profile |
+| 存储 | 读回写进去的值 |
+
+要一份你能亲自检查的产物：先失败后通过的测试、前后对比视频、trace、截图。修复如果已经合入，就在 main 上再要一遍同样的检查。产物胜过听起来合理的解释，因为你可以质疑产物而不必重放整次运行。
+
+## 小 diff 的爆炸半径（`/blast-radius`）
+
+```text
+/blast-radius 这个导出函数签名改动会波及什么？
+```
+
+它适合你不太放心的小改动：找出 diff 之外可能被弄坏的地方。它是 `how` 与 `why` 的搭档：`how` 告诉你代码做什么，`why` 告诉你为什么长成那样，`blast-radius` 告诉你它会在别处弄坏什么。
+
+- **列出调用方不是它的工作**：agent 一秒就能 grep 出来；要找的是 grep 看不见的破坏。
+- **不要相信自己的论证**：听起来对的 blast-radius 报告无论真假都很有说服力。找出整个结论依赖的那一两个事实，用跑代码来证明。确定性阶梯是：口头上说（本身没价值）→ 指出 `file:line` → 走完失败路径证明坏情况不会发生 → **跑它**（调用真实代码、错了就大声失败的脚本或测试）→ 在运行中的 App 里复现。第 4 步通常就是一个导入 App 同款库、调用你担心的那个函数的小脚本。
+- **看 grep 停下的地方**：读所调库的源码、固定版本和本地补丁；弄清什么时候执行（微任务、卸载与 teardown）；追查符号搜索漏掉的东西：API 返回的 JSON、数据库列、线格式、另一种语言读同样的字节、feature flag、三跳之外的下游代码。
+- **诚实评估每个风险**：写出它如何出错、`file:line`、可能性与代价，并单列「已检查且排除」的项。没有找到调用方的搜索也是答案；不要编造调用方或 API。
+- **大改动用 arena 跑**：改动很大或很宽时，把同一个问题交给多个模型再合并答案；不同模型会抓到不同的真问题。
+
+交回：改了什么（含不明显的那部分）、它之所以安全的那一个事实（写明到了阶梯第几步与证明；证明不了就写 unproven）、风险、已排除项、合并前最便宜的测试或复现。报告要过 `unslop`，引用真实代码，公开前清掉私有内容。它依赖 `arena`、`how`、`why`、`unslop`，一起安装。
+
+## 上报数字前的 7 问体检（`/benchmark-checklist`）
+
+```text
+/benchmark-checklist 进 PR 前先体检这个 40% 加速
+```
+
+前后对比的数字是最容易不小心弄错的证据：一侧热缓存、一侧 debug 构建、或者工作根本没在计时区间里跑，都能造出很有说服力的加速。在汇报或依据一个数字行动前，先过七个问题，每个都要用一次运行里的证据回答：
+
+1. 什么限制了它，为什么不是快一倍？（说出限制因素；在另行运行、不用于汇报的测量里做 profile；看每进程 CPU、运行时 profiler、I/O 等待、系统调用数；也盯住压测端，压测端先饱和时你测到的是它。）
+2. 每一侧是否都按生产运行的方式调优过？（release 构建、生产 flag 与环境、批处理与事务设置、连接池、与生产同样冷热的缓存、相同版本与数据。一侧跑默认配置时，你比的是配置而不是实现。）
+3. 结果是否突破了物理极限，比如磁盘带宽或核数？（自己算账：每秒字节数对磁盘和网络带宽，每秒操作数乘每操作成本对核数；去掉占运行 10% 的部分，最多只能快约 11%。超过极限的结果测到的不是这份工作，而是缓存、no-op 或 bug。）
+4. 有没有报错或返回错误输出？（统计失败与非成功响应，检查输出正确而不只是存在。被拒绝的请求往往很快，超时与重试往往很慢。）
+5. 交替运行能否复现，有没有中位数与范围？（每侧至少 5 次，A、B、A、B 交替，让预热、懒初始化、缓存和漂移无法偏向任何一侧；报中位数与范围。差距小于运行间波动就是无显著差异。）
+6. 端到端是否相关，在用户等待的那条路径上？（任何微基准旁边，用真实数据规模和并发测端到端路径，把微结果报成整条路径的占比。占请求 1% 的辅助函数再快，也只能让请求快最多 1%。）
+7. 计时的区间里，工作真的发生了吗？（请求到了服务器、行写进去了、字节读到了、代码用了结果。没人迭代的生成器、没人 await 的 promise、JIT 可以丢掉的惰性计算，都会给出「工作没发生」的数字。）
+
+**结论**是四选一：更快、更慢、无显著差异、不确定（inconclusive），并附运行次数、范围与限制因素。说不出限制因素、有一侧没调优、或者没法检查第 4 和第 7 问时，结论就是 inconclusive。用它回答「解释这个数字」原则。如果只是你要的快速估算，一次运行也够，但仍要检查第 4 和第 7 问并说明只有一次运行；**在两个选项之间做选择永远不是估算**。`/poteto-mode` 已在 Perf issue 与 Hillclimb 里自动跑它；当你在这两个 playbook 之外测了数字，或者别人的数字好得可疑时，自己敲它。
+
+## 给项目生成「像用户一样驱动 App」的技能（`/create-verification-skill`）
+
+```text
+/create-verification-skill
+```
+
+每个严肃项目都需要一种脚本化方式来驱动真实 App 并证明行为：启动它、像用户一样操作一个功能、抓取证据。这个技能生成针对本仓库的项目本地技能，位置在 `.cursor/skills/verify-<app>/`（其他 harness 用各自的项目技能目录，如 `.claude/skills/`、`.pi/skills/`、`.agents/skills/`）。
+
+**它访谈的是仓库，不是你。** 它从代码里回答：用户实际碰什么（surface）、App 如何本地启动（run）、能怎样程序化驱动（drive：优先现有 harness，否则浏览器与 CDP、tmux/PTY、纯 HTTP）、能抓什么证据（observe：截图、终端记录、响应体、日志、退出码、数据库状态）、两个实例能否并排跑（isolate）；只把你从代码看不出来的问题问你。如果检出代码本身起不来，先修好（或精确报告）再生成，因为照着坏基线写出的技能会教错步骤。
+
+生成的 `SKILL.md` 含这些**贴合实际、不留占位符**的段落：
+
+- **Launch**：启动验证用实例的确切命令与就绪信号（日志行、提示符）；必须能从空数据目录到达可用状态（包括迁移与种子数据）——数据库健康检查通过时初始化脚本可能还在跑。含 teardown。短命 CLI/TUI 没有要守着的服务器：launch 指构建一次二进制或装依赖，然后每次 drive 用各自的 PTY 或 tmux 会话。
+- **Doctor**：一条只读检查，回答「这个实例值得驱动吗」——进程在、版本/构建对、端口属于我们、认证有效。
+- **Drive**：来自本仓库的真实选择器与命令（优先 ARIA 标签、data 属性、提示符字符串、路由路径等稳定句柄，而不是坐标和 tab 顺序）。
+- **Evidence**：抓什么、放哪里，以及证据标准：走真实用户路径（不用内部 setter 或测试专用端点）；既抓动作也抓结果状态；验证副作用（文件写入、行插入、消息发出）；只在生产边界已经隔离外部系统的地方用 mock；用 dry-run 或测试模式时，靠观察实际跳过什么来验证，而不是相信它的名字。
+- **Cleanup**：按进程名杀不可取，只杀你启动的东西；清理实例与临时状态，**绝不清理证据**——证据在技能点名的位置存活于清理之后。
+- **Helpers**：技能自带的脚本必须可执行，调用方式写在技能正文里。
+
+**功能地图**：`features/README.md` 加每个用户可见功能一个文件（先做 3–5 个），四个固定二级标题：`Sub-features`、`How to get to it (user POV)`、`Driving it with <harness>`、`Gotchas`，分别回答功能是什么、用户怎么到达、怎么用 harness 驱动、什么可观察终态证明它有效。种子数据缺前置条件时，旅程报告失败并把原因写进该功能的 `Gotchas`，绝不为了让它通过而弱化旅程。
+
+**交付前自证一次**：完整跑一遍生成技能自己的步骤——launch、doctor、驱动**一个**已映射功能、抓证据、清理，清理后确认证据还在。失败就修；每一轮失败后也跑清理，避免留下进程和端口。从未执行过的生成技能只是草稿，不是交付物。如果你在替身环境（容器代替全新 VM、本地栈代替远端环境）里验证过，列出替身做了而目标环境不会做的每一步，它们在真实目标上跑过之前都算未验证。
+
+跑通后，「在 App 里验证」成为这个仓库里任何 agent 都不用开场沟通就能执行的一步：
+
+```text
+/poteto-mode 做 bulk-archive 操作。用 /verify-<app> 验证你的改动，给我看视频和截图当证明。
+```
+
+```text
+/poteto-mode 用 /verify-<app> 复现这个。如果在 main 上能复现，就修复并给我看视频当证明。
+```
+
+把验证技能当基础设施而不是一次性产物：提交它，让团队里每个人和每个 agent 用同一种方式驱动 App。然后造杠杆——当 agent 总在写一次性脚本点 App 时，要一个小型控制 CLI 让技能调用，agent 更省 token、每次运行可重复。好用的 CLI 有几个特征：少量可组合、每个都干实事的命令；任何破坏性操作都有 `--dry-run`；子命令逐步揭示功能；错误信息写明该怎么做；丰富的 `--help`；机器可读输出如 JSON。顺手把开发环境也变成可重复的：种子数据、测试用户、一条命令每次以同样方式拉起环境。验证技能跑通后，可以用 `/swarm` 按功能地图条目拆分整轮验证并汇总结果。
+
+## 定期校准验证技能与功能地图（`/maintain-verification-skill`）
+
+```text
+/maintain-verification-skill
+```
+
+App 会变，功能地图会过期。至少每天跑一次，最好放进定时自动化，免得靠人记着。它审计验证技能与功能地图：索引卫生 → **源码波**（每个功能文件一个只读子代理并行，从源码讲清功能、带引用标出可能的文档漂移、返回一条精简的实跑验证配方；子代理绝不驱动 App、绝不改文件）→ 对齐 → **实跑波**（即使源码看起来很干净也必须跑：协调者单独负责驱动，每个功能至少跑一次，守住三条不变量：每次首次驱动前与失败驱动后先 doctor；已抓到的证据在每次清理后仍在点名位置；任何一次驱动启动的东西不活过这次驱动）→ 归类 → 交付或停下。
+
+结果只有三种：
+
+- **clean**：每个功能都有源码与实跑覆盖，没有值得交付的改动；不开分支、不开 PR。
+- **changed**：一个只包含已验证修正的 PR，改动严格限制在验证技能自己的目录（它的 `SKILL.md`、`features/` 与自有 harness 脚本）。
+- **blocked**：覆盖没做完，或证明过的修法无法安全交付；点名到底是什么阻塞了。
+
+**它绝不改产品代码。** 地图描述的行为 App 已经不做时，要么是文档漂移（改地图），要么是产品回归（报告它，绝不用改文档来遮盖）。实跑中抓到的产品回归直接报告。运行笔记留在草稿位置，不提交。
+
+## 对测试难覆盖的性质做形式化验证（`/create-formal-verification-skill`）
+
+```text
+/create-formal-verification-skill 作业租约与重试逻辑。一个作业绝不能同时跑两次。
+```
+
+测试只检查有人想到要写的用例；形式化验证在声明的范围内检查每一个情况：模型里步骤的每种顺序、到某个上界的每个输入，或者所有输入。它从代码里挑一个**出错代价高、测试又难覆盖**的承诺作为目标（选仓库里最强的那个，不是最容易验证的那个；你指定区域或 bug 就从那里开始）。
+
+**问题选工具**，它告诉你选了哪个以及为什么：
+
+- 事件会不会以坏顺序发生 → 对小模型做模型检查，TLA+ 是任意语言的默认选择；
+- 代码在所有输入下的行为（内存安全、溢出、数据结构不变量）→ 跑在代码上的验证器；
+- 没有验证器能跑你的语言 → 明说，并用生成输入测真实代码，而不是手写一个函数模型；
+- 必须在任意规模都成立、有上界不够的性质 → 可能需要证明（如 Lean 4）。
+
+**让它值得信任的几条**：忠于代码（模型或证明的每一部分都指向评审者能打开的代码，代码里一个不可分割的步骤在验证里也是一个步骤，名字取自本仓库）；**能够失败**（在坏变体上展示每个性质失败，比如删掉一个检查或调换步骤——从没见过失败的检查证明不了任何事）；**发现保持是发现**（当前代码违反性质时，用代码语言给出反例步骤序列，不为了让它通过而削弱性质或模型；不改产品代码除非你要求）；对范围诚实（说明验证了什么、界限与假设、遗漏了什么——通过的是模型或界限，不是整个系统）；不用懂工具也能读（性质与危害各一句大白话，反例按代码语言逐步讲）；重跑便宜（一条命令、可复现的工具版本、足够短）；与代码同步（记录每个检查覆盖的文件与函数，以及上次确认对得上代码的 commit）。
+
+交付前它会照生成的技能走一遍：在一个**真实代码里会破坏该性质的临时改动**上运行检查，必须抓到；然后撤销临时代码改动，确认检查回到起点（通过，或只在你将要报告的发现上失败）。漏掉或步骤跑不通时，修技能或验证，而不是修临时代码。生成的技能让下一个 agent 能判断改动是否碰到被验证代码、一条命令跑检查、区分真 bug 与建模错误、在有意变更时更新验证；TLA+ 模型统一交给 `/statechart` 阅读（只按名字引用，不抄它的命令与路径）。交接时说明验证了什么、用了哪个工具与为什么、界限、检查发现了什么、怎么跑、没覆盖什么，并指向 `/maintain-formal-verification-skill`。
+
+## 代码变了，校准形式化验证（`/maintain-formal-verification-skill`）
+
+```text
+/maintain-formal-verification-skill
+```
+
+形式化检查证明的是它所描述的东西。代码变了而验证没变时，检查可能继续通过，却在描述已经不存在的代码——**这种通过最危险，因为它看起来像证明**。它处理的是绕过验证技能的改动：合并、没用技能做的编辑、以及许多提交积累起来的漂移。
+
+每个检查的结果是四种之一（可能同时是 updated 和 bug）：
+
+- **in sync**：自上次同步以来没有改动会改变检查所描述的东西，且检查通过。
+- **updated**：代码变了，验证现在描述新代码，且检查通过。
+- **bug**：验证正确描述了当前代码，而代码违反性质；这是关于代码的发现，不是漂移。
+- **blocked**：检查无法拉回一致或无法运行；说清原因。
+
+它只编辑验证本身（模型、验证器、性质文件、验证技能），**运行期间绝不改产品代码**（除非用户要求）；性质在当前代码上失败时，不为让它通过而削弱性质或模型。
+
+流程是：找到检查 → 原样先跑一次（通过只说明旧描述仍成立，不说明代码正确；失败可能是漂移也可能是 bug）→ 读被覆盖代码的每一处改动（从同步 commit 到当前 HEAD 的 diff 与提交信息；同时留意被移动、改名、拆分的代码，以及触碰受保护状态的新代码）→ 逐项归类（无影响；验证不再描述代码；承诺被有意改变，须引用 doc comment、测试、changelog 或提交信息作证据；承诺可能被破坏）→ 按代码而不是按结果更新（先写更新再重跑，不按怎样能通过来塑形；只有承诺有意改变才改性质，并记下旧措辞、新措辞与证据；界限除非变错否则保留）→ 重跑并判断（通过：破坏新代码确认检查仍能失败，再撤销破坏；失败：把反例逐步重放到真实代码上——有一步在代码里不可能发生就是验证错了，修验证并说明错在哪；每一步都可能发生就是 bug，点名引入它的 commit，用代码自己的话讲反例与危害）→ 更新验证技能（覆盖范围、命令、界限、假设与同步 commit；blocked 的检查不动同步 commit）→ 照技能走一遍确认步骤还能跑。
+
+报告里要直说哪些失败是验证漂移、哪些是代码 bug；更新前通过、更新后失败的检查，旧的那次通过是建立在过期描述上的。验证更新单独成一个改动，与产品修复分开。
+
+## 把模型检查与证明画成状态图（`/statechart`）
+
+```text
+/statechart 用户离线编辑一条笔记时看到什么
+```
+
+模型术语里的反例说服得了你，但拥有这个行为的 PM 或设计师需要用自己的话看到它。
+
+- **TLA+ 模型**：用 TLC 检查，并生成用户视角的 Mermaid 状态图——图由 TLA+ 模型生成，所以图和被检查的模型不会漂移。读者关心的规则（「离线时你永远不会看到 Synced」）写成不变量；图里标出破坏每条规则的状态，报告用读者的话给出到达它的最短路径。交接前 agent 会在真实代码里重放每条 bug 路径，让建模错误不会冒充 bug 传到你面前。TLA+ 状态数超过 500 时只画 bug 路径；箭头尽量控制在 20 个以内。
+- **Lean 4 证明**：生成通俗引理依赖图与证明树，标出未证明缺口（`sorry`）、失败步骤、native 计算代码与自定义公理。退出码 `0` 表示闭合并只用 `propext`、`Classical.choice`、`Quot.sound`；`1` 表示有审计发现；`2` 表示参数错误、健全性违规、不支持的 Lean 版本等。
+
+它不调用其他 pstack 技能，可以单独安装。交接时给每张图、对应的 Mermaid 文本与重新生成到新 `--out` 目录的命令。
+
+## 同题多候选，融合最强部分（`/arena`）
+
+```text
+/arena 把我的 prompt 原样交给竞技场，我想对比他们的方案和你的。
+```
+
+当一次尝试就会把非平凡产物锁死在错误形状上时，`/arena` 让 N 个并行候选做**同一个设计或代码 brief**，各写各的 worktree（或 `/tmp/arena-<slug>/candidate-<n>/`）。所有候选拿到同一份 prompt（prompt 就是契约）与评分标准（3–6 条可打分的具体标准，只给挑选者看）。候选模型取自设置文件里的 `arena runners` 行；跨厂评委取自 `arena cross-judge pool`，**永远不用与父代理同厂的模型**（Fable 按 Claude 算）。协调者先通读每个候选，再逐条按 rubric 打分，选出未来维护者最容易扩展且不破坏不变量的 base 作为基础，把落选者最强的 1–2 个点子手工嫁接进去并验证。候选收敛到同一形状就是强一致，直接交付共识形状；分歧过大说明 brief 写得不清楚，应重新框定重跑，而不是取平均。产出是一个综合产物加一份选型说明（base 及理由、评委结论、每处嫁接的来源、拒绝理由、验证结果）。设计有争议或改动很大时也用它要第二意见。
+
+## 并行覆盖与赛马，汇总一份报告（`/swarm`）
+
+```text
+/swarm 按各自的 check.sh 检查 packages/ 下每个包，一包一个 worker，汇总一份报告。
+```
+
+`/swarm` 把 N 个并行 worker 扇出到**不同的切片、覆盖矩阵、gauntlet 赛道或预先声明的赛马臂**上。每个 worker 拿到一份独立的 brief：目标、范围、确切的切片或赛马臂、怎么验证、报告什么；报告用 `PASS`、`ISSUES` 或 `BLOCKED` 并带证据——能证明缺陷的 worker 要列出它能证明的每一个问题，不只第一个。开始前先声明形状：切分切片、还是让 N 个 worker 在相同 brief 上赛马、还是混合；赛马或混合必须预先声明 `first pass`、`rank all` 或 `best-of`。测量类 brief 要写明方法（样本数、一个样本是什么、顺序），worker 把 SHAs 与方法都记进结果；验证或测量提交时 brief 写明确切的 SHA。父代理收齐所有终端结果：缺 SHAs 或方法的结果丢弃并重跑该 worker 一次，第二次仍缺就记为缺口——**缺口不算通过**；覆盖任务要求每个必需切片都有结果；最后交一份统一报告（结果表、issue 一句话、缺口或掉队、赛马规则），不贴原始 worker 输出。
+
+## 多模型对抗评审，只留能复现的发现（`/interrogate`）
+
+```text
+/interrogate 整个分支，但挑剔一点。不要鸡蛋里挑骨头，除非是真 bug 或回归。
+```
+
+范围由你指定；没指定时是从与基础分支 merge base 起、穿过工作区的分支 diff。它先用 `in-your-own-words` 复述意图（来自你的消息、提交与 PR 描述），意图不清就问你。然后让多个模型对手各自尝试**打破**这个改动：每个对手在自己的 worktree 里带着未提交改动，给它的 brief 是「证明每个发现：用真实代码上的运行（失败测试、复现脚本、显示错误行为的命令输出）来证明；设计或计划就跑原型或探测当前代码树；只报告真的运行过的内容；风格、命名、结构与需要未来改动才成立的风险一律不要；没有发现是合法结果」。
+
+协调者**重跑每个发现的命令**：只有输出显示失败、且失败违背意图的发现才保留，其余丢弃；同一根因的发现合并。它不跑 arena 的评委与选型阶段，因为对手们找到的是不同失败，裁决保留每个已验证发现而非某个对手的清单。报告分三块：意图复述；已验证发现（命令、输出、如何违背意图、哪些对手发现了它；没有就说「no verified findings」）；每个对手丢弃了多少发现与为什么。**它只报告，不应用任何修改。**
+
+## 对照表：`/arena` vs `/swarm` vs `/interrogate`
+
+| 维度 | `/arena` | `/swarm` | `/interrogate` |
+| --- | --- | --- | --- |
+| 干什么 | 同一个设计或代码 brief 的多个候选，选 base 并融合最强部分 | 并行覆盖、切片、gauntlet 赛道或声明好的赛马 | 对一个 diff 或设计做对抗评审，找能复现的真 bug 或回归 |
+| 并行单元 | N 个候选做同一件事，各写各的 worktree 或目录 | N 个 worker 各管独立切片或赛马臂 | N 个对手各自尝试打破同一改动，各自重跑 |
+| 怎么协调 | 跨厂评委按 rubric 打分；协调者通读全部、逐条打分、选 base、手工嫁接 | 父代理收齐结果，按预先声明的规则合并；缺口不算通过 | 协调者逐个重跑发现的命令，只留可复现且违背意图的 |
+| 产出 | 一个综合产物 + 选型说明（base、嫁接、拒绝理由） | 一份报告：结果表、issue 一句话、缺口、赛马规则 | 报告：意图、已验证发现（含命令与发现者）、每个对手丢弃数与原因 |
+| 会改代码吗 | 会（综合后的产物） | 视任务而定：检查或实现切片；不替父代理产出统一产物 | 不会，只报告不修改 |
+| 记住 | 重复同一 brief，选一个 base 再嫁接 | 分区或赛马，汇成一份报告 | 挑剔不等于找茬；只信重跑能复现的发现 |
+
+## 对照表：验证技能 vs 形式化验证技能
+
+| 维度 | 验证技能（`verify-<app>`） | 形式化验证技能 |
+| --- | --- | --- |
+| 证明什么 | 真实 App 里被驱动的用户路径 | 声明范围内的每一个情况：模型里每种步骤顺序、到上界的每个输入、或所有输入 |
+| 典型对象 | Web UI、CLI/TUI、桌面 App、API、移动端、库 | 并发、重试、状态机、解析器、unsafe 代码等测试难覆盖的地方 |
+| 工具 | 现有 harness 优先；否则浏览器与 CDP、tmux/PTY、纯 HTTP | 模型检查器（TLA+ 默认）、跑在代码上的验证器、证明（Lean 4）；由问题选工具 |
+| 谁生成、谁维护 | `/create-verification-skill`、`/maintain-verification-skill` | `/create-formal-verification-skill`、`/maintain-formal-verification-skill` |
+| 产物 | `<skills>/verify-<app>/`（Launch、Doctor、Drive、Evidence、Cleanup、Helpers）+ `features/` 功能地图 | 项目本地技能 + 模型、验证器或证明 + 覆盖记录与同步 commit |
+| 怎么证明检查能失败 | 交付前完整跑通一次：启动、doctor、驱动一个功能、抓证据、清理、确认证据还在 | 在坏变体上展示性质失败；维护更新后再演示新检查仍能失败 |
+| 维护结果 | clean、changed、blocked | in sync、updated、bug、blocked |
+| 改产品代码吗 | 维护时只改验证技能目录；实跑抓到回归直接报告 | 默认不改；性质或模型不为通过而削弱，验证更新与产品修复分开 |
+| 什么时候跑 | 交付功能前；维护至少每天一次或放进定时自动化 | 改动触及并发、重试、状态机、解析器等高风险路径时；合并与重构后校准 |
+
+## 打开 PR、盯 PR、合并栈：三个交付 playbook
+
+这三个是 `/poteto-mode` 的 playbook，不是独立技能，没有自己的 slash 命令；在 `/poteto-mode` 里说触发语即可（完整步骤见 [Playbook 速查](/zh/docs/reference/playbook-cheatsheet/)）。
+
+- **[Opening a PR](/zh/docs/reference/playbook-cheatsheet/#opening-a-pr)**：`/poteto-mode open the pr. small ordered commits, evidence in the description.` 它在 worktree 里把工作重排成小而可合并的提交，清理 diff，写一份一分钟能读完的简报作正文（40 行以内，按顺序用 `## Why`、`## What changed`、`## Scope`、`## Tradeoffs`、`## Blast Radius`、`## Verification`，空段落删掉），以 ready 状态开 PR。后续改动叠新 PR，比让一个分支越长越大更好。
+- **[Babysit](/zh/docs/reference/playbook-cheatsheet/#babysit)**：`/poteto-mode babysit this pr. get it green.` 它带着 GitHub 或 Origin CLI 上的 watcher 盯住 PR，按顺序清阻塞：冲突 → 评审对话 → CI。它**从不 rebase 或 force-push**；冲突或过时的 base 会带着需要 rebase 的分支名交回给你。评论分诊是怀疑式的：人和 bot 都会把真问题与噪音放进同一个列表，真发现就修，噪音就用反证在对话里驳回。它停在 merge-ready，**从不合并**，即使全绿。只想要状态就问小一点：`/poteto-mode check on pr 123. anything outstanding?`
+- **[Shipping](/zh/docs/reference/playbook-cheatsheet/#shipping)**：`/poteto-mode land the stack.` 绿不等于安全。它在动手合任何东西之前，先独立验证每个 PR：每个 PR 一个全新 agent 实地证明行为，裁判改动的人从不是写它的人。然后只合并从底部起**连续已验证**的那一段，一次一个 PR，默认走 GitHub（Origin CLI 可用时走 Origin），并报告第一个断链的 PR。验证过的 PR 如果下面压着未验证的 PR，也要等，因为合并它会把这个缺口一起带进来。
+
+## 坑与注意点
+
+- **没有证据的自信回复是警告信号**：如果检查跑不了，好回复会说 inconclusive；别把「能编译」或「单元测试过了」当 bug 已消失的证据。
+- **不要接受所有评审评论**：`/interrogate` 只保留重跑能复现的发现，并列出丢弃了什么与为什么；两个方向你都可以推翻它。
+- **别用 `/arena` 做覆盖**：`/arena` 是同一 brief 的多个候选，选 base 嫁接最强部分；`/swarm` 才是分区与赛马并汇总一份报告。
+- **还没信任循环就先别 loop**：不能验证自己工作的循环只会更快地产生未检查的工作；先把验证技能跑通。
+- **别相信没体检的数字**：热缓存或跳过的代码路径都能伪造加速，进 PR 前先跑 `/benchmark-checklist`。
+
+## 来源
+
+- [官方指南 06 · Verify the result and open a PR](https://github.com/backnotprop/pstack/blob/main/docs/guide/06-verify-and-ship.md)
+- [arena SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/arena/SKILL.md)
+- [swarm SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/swarm/SKILL.md)
+- [interrogate SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/interrogate/SKILL.md)
+- [blast-radius SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/blast-radius/SKILL.md)
+- [create-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/create-verification-skill/SKILL.md)
+- [maintain-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/maintain-verification-skill/SKILL.md)
+- [create-formal-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/create-formal-verification-skill/SKILL.md)
+- [maintain-formal-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/maintain-formal-verification-skill/SKILL.md)
+- [statechart SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/statechart/SKILL.md)
+- [benchmark-checklist SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/benchmark-checklist/SKILL.md)

@@ -1,0 +1,203 @@
+---
+title: Multi-phase plans and long-running work
+description: "Write the plan after the design settles: the full Multi-phase plan requirements and a plan-file skeleton, plus the step lists for Prototype, Visual parity, Session pickup, Pause safely, Worktree cleanup, and Autonomous run."
+icon: ListTree
+updatedAt: "2026-12-26"
+readingTime: 16 min
+---
+
+<Callout type="info" title="In one sentence">
+Write the plan after the design settles. pstack has no planning skill on purpose; when you do want a written plan, say “turn this design into a plan” inside `/poteto-mode` and it runs the Multi-phase plan playbook. The plan is the deliverable — no implementation starts until you say go.
+</Callout>
+
+pstack has no planning skill, on purpose: the best spec is code. Cursor’s Plan Mode already works well with pstack, but a written plan isn’t the default path. Ask for one once the design is settled and you actually want a plan an owner can execute.
+
+## Which playbook fits
+
+Long-running work has several entry points. Start from the output you want:
+
+| What you want | Playbook | Output |
+| --- | --- | --- |
+| Settle a choice by running it (layout, interaction, timing, approach) | [Prototype](/en/docs/reference/playbook-cheatsheet/#prototype) | Variants behind one switcher, screenshots or timings, a recommendation |
+| A UI migration that must match pixel for pixel | [Visual parity](/en/docs/reference/playbook-cheatsheet/#visual-parity) | A baseline harness, image diff zero for each component |
+| A settled design spanning several PRs | [Multi-phase plan](/en/docs/reference/playbook-cheatsheet/#multi-phase-plan) | A plan file; no implementation until you say go |
+| Take over a branch someone left in flight | [Session pickup](/en/docs/reference/playbook-cheatsheet/#session-pickup) | The resume point, then hand off to the matching playbook |
+| Going offline or restarting the harness | [Pause safely](/en/docs/reference/playbook-cheatsheet/#pause-safely) | A `wip:` checkpoint plus an off-context resume note |
+| Disk is filling up and you want worktrees pruned | [Worktree cleanup](/en/docs/reference/playbook-cheatsheet/#worktree-cleanup) | Only the confirmed set removed, with space reclaimed reported |
+| Unattended work toward a checkable predicate | [Autonomous run](/en/docs/reference/playbook-cheatsheet/#autonomous-run) | Stops when the predicate holds, with a decision log |
+
+## Write the plan after the design settles
+
+Ask inside `/poteto-mode`:
+
+```text
+/poteto-mode turn this design into a plan. small verifiable PRs, each with its own verification steps.
+```
+
+The two most common design mistakes are taking the agent’s first design, and polishing a plan that no code has tested. pstack’s fix is to **plan through code**: prototypes answer the open questions, a README or tutorial sets the target, and the written plan comes last. Let [`/architect`](/en/docs/skills/design-and-plan/) settle the shape and let prototypes settle the open questions before you write a plan. Don’t spend `/interrogate` on an abstract plan with no code behind it: it keeps only findings a run proves, and a plan with nothing to run gives it little to break. Let prototypes settle the questions, then review what got built.
+
+For a migration, state the bar in the prompt:
+
+```text
+/poteto-mode plan the migration of our ui library to the new styling system. small verifiable PRs, each with visual regression checks. the result must match the original exactly, bugs included.
+```
+
+“Bugs included” keeps the migration from quietly fixing things on the way, which would make the old and new outputs impossible to compare. For a project that spans many days, you can commit the plan to the repo for a while so other agents see the work in progress; delete it when the work lands.
+
+How much design work does a task deserve? `/poteto-mode` already applies this ladder; you reach for these directly mainly when you want more or less scrutiny than the default:
+
+| Situation | What to use |
+| --- | --- |
+| A small, finished change you’re unsure about | `/interrogate` alone |
+| A change that crosses function boundaries or moves ownership | `/architect` (which brings `/arena` when the design is large or contested) |
+| A standalone decision where independent attempts help, like naming, formats, or an algorithm | `/arena` directly |
+| A coverage matrix, a set of parallel checks, or a race with declared arms | `/swarm` |
+| An open question you could answer by running something, like a layout, timing, or approach | A prototype, not a debate |
+| A contested design that’s expensive to reverse | `/architect`, then `/interrogate` before shipping |
+| Work that spans several PRs | A plan, written after the design settles |
+
+## Multi-phase plan: turn a design into a PR checklist
+
+**You own the plan, not the code. The plan is a checklist an owner runs box by box and the operator audits from the evidence.** The plan is the deliverable. Do not implement.
+
+1. **One or two files with an obvious approach: skip the plan.** Say so and stop.
+2. **Settle open questions by prototype before you write**, per the [Prototype playbook](/en/docs/reference/playbook-cheatsheet/#prototype). Ask the operator only about a product or preference call that no run can settle.
+3. **Write the plan file.** Open with what changes, the PR ids in landing order, and the dependency graph: which PRs are independent and branch from trunk, which wait for which, and the files each may touch. Then one section per PR. One PR is one change with its own evidence (the `sequence-verifiable-units` principle); each section has checkboxes for what it depends on, the files it edits, the one change it builds, the result you see, and its verification.
+4. **Tests alone are not sufficient verification.** A PR is verified only when its unit, live, and perf boxes are all checked. Each live box drives the real surface with a concrete scenario and a pass predicate; the perf box names the metric, the probe, the trunk baseline measured first, and the number that fails. A PR that changes an interaction waits for the operator’s review before merge.
+5. **Hand back the plan path and stop.** Execution starts on the operator’s explicit go.
+
+| Verification box | What it proves | What it must spell out |
+| --- | --- | --- |
+| unit | The behavior of one unit; tests alone are not verification | The unit check and its expected result |
+| live | The behavior really holds on the surface a user touches | A concrete scenario + a pass predicate |
+| perf | The metric’s behavior, measured against the trunk baseline taken first | Metric, probe, trunk baseline measured first, a number that fails |
+
+**Reply**: the plan path, the PR ids with their dependencies and the review-gated set, and what stays unproven. See [Multi-phase plan](/en/docs/reference/playbook-cheatsheet/#multi-phase-plan).
+
+## A plan file skeleton
+
+Here is a skeleton that follows the playbook’s requirements. Angle brackets are placeholders; replace them with your own content:
+
+```markdown
+# Plan: <task name>
+
+What changes: <one sentence describing the change this plan delivers>.
+Landing order: PR-1 → PR-2 → PR-3 (PR-3 is independent of PR-1 and PR-2).
+Dependency graph:
+  trunk ── PR-1 ── PR-2
+  trunk ── PR-3 (independent, can start from trunk in parallel)
+
+| PR | Depends on | Branches from trunk | Files it may touch |
+| PR-1 | none | yes | src/parser/*.ts |
+| PR-2 | PR-1 | no | src/callers/*.ts, src/parser/index.ts |
+| PR-3 | none | yes | packages/export/check.sh |
+
+## PR-1: <one sentence naming this one change>
+
+- [ ] Depends on: nothing; branch from trunk
+- [ ] Files: src/parser/*.ts
+- [ ] The one change: <describe this one change>
+- [ ] Result you see: <what a user or caller can observe>
+- [ ] Verification
+  - [ ] unit: <unit check command and expected result>
+  - [ ] live: on the real surface <surface>, run scenario <concrete scenario>; pass predicate: <a predicate that can pass or fail>
+  - [ ] perf: metric <name>, probe <probe>, trunk baseline measured first <baseline>, failing number <number>
+- [ ] Changes an interaction? Wait for the operator's review before merge (delete this line if not)
+
+## PR-2: <one sentence naming this one change>
+
+(Same shape: dependencies, files, the one change, result you see, the unit, live, and perf boxes)
+
+## What stays unproven
+
+- <anything the evidence does not cover yet>
+```
+
+## Prototype: settle open questions with a throwaway instrument
+
+**You own the design decision, not the code. The prototype is a throwaway instrument; the real build follows Feature.**
+
+This is the one playbook where the Laziness Protocol’s “smallest change” and the verification bar invert: speed over polish, code quality does not matter, no planning. The rigor is in picking the right design cheaply: propose variations the user didn’t ask for, throw an approach away and try another.
+
+1. **Scope the decision** the prototype exists to make: which layout, interaction, or density; or for an empirical fork, which behavior, timing, or approach. No decision means no prototype; route to Feature.
+2. **Gather references when the design space is open**: prior art, a moodboard of themes, palettes, and layouts, and let the user pick directions first. Skip when the direction is set.
+3. **Build throwaway in an isolated scratch dir**, separate from production source. For a visual decision, vanilla HTML/CSS/JS or the lightest stack that renders the idea, CDN deps, a dev server with hot reload; for a behavioral or timing decision, the smallest script that exercises the question. No production framework, no tests, no abstractions.
+4. **Put alternatives behind one switcher** (buttons or a keypress), each variant labeled. This makes exhausting the design space cheap.
+5. **Verify on the matching surface**: screenshot each visual variant and drive the interaction; for a behavioral or timing decision, log the timing, print the output, or watch the render. The observation is the test here, not an assertion.
+6. **Present alternatives, tradeoffs, and a recommendation**: the output is the decision plus the throwaway artifact, not shippable code. Hand the chosen direction to Feature (or `architect` for the shape) for the real build.
+
+**Reply**: the variants explored, the evidence (screenshots for a visual decision, the observed output or timing for a behavioral one), tradeoffs, your recommendation, and the scratch path. Say plainly that the prototype is throwaway.
+
+```text
+/poteto-mode prototype a few options for the settings layout. put them behind a switcher and send me screenshots of each.
+```
+
+## Visual parity: the baseline is the spec
+
+**You own pixel-exact equivalence. The baseline is the spec, and you do not touch it.** Equivalence is verified by image diff, not by eye.
+
+1. **Establish the baseline first, before any migration**: a visual regression harness that screenshots the current component across its states, plus the target when matching two implementations. No baseline, no parity claim — a blocking prerequisite, not a follow-up.
+2. **State and hold the anti-shortcut clauses**: no harness modifications, no baseline tampering, no component restructuring to make a diff pass. If the baseline looks wrong, stop and ask; don’t edit it.
+3. **Migrate one component at a time.** Parallelize across worktrees, one owner per component (the `separate-before-serializing-shared-state` principle). Shared primitives migrate first as a blocking phase.
+4. **Verify each component against its baseline via image diff** on the matching surface, through the control skill. A nonzero diff is a fail; investigate the pixel delta. `/loop` per component until the diff is zero.
+5. Run [Opening a PR](/en/docs/reference/playbook-cheatsheet/#opening-a-pr) per component or per safe batch.
+
+**Reply**: components migrated, the diff result for each, the baseline harness location, and what’s left. The trigger prompt is the migration request above with “bugs included”. See [Visual parity](/en/docs/reference/playbook-cheatsheet/#visual-parity).
+
+## Session pickup: take over work in flight
+
+**You own the resume point. Read the prior trail; don’t redo it.**
+
+1. **Locate the prior trail**: a local transcript in the active workspace’s session directory (in Cursor, the `agent-transcripts/` directory the system prompt names; other harnesses, see the Harness section of `poteto-mode`). Do not glob across every project’s directory — that crosses workspace boundaries and reads private chats from unrelated projects. A cloud-agent URL or a pushed branch works too. Read the metadata overview and last messages first, then scan back for decision points. Parse a long transcript in a subagent and keep the reduced timeline in the main thread (the `guard-the-context-window` principle).
+2. **Reconstruct operational state**: the branch and worktree, what already landed (`git log`, `git diff` against the base), the open todos, and the decisions made. The prior trail is authoritative input; resist the bias to re-derive it.
+3. **Diff done vs pending** against the original plan and name the resume point. Do not re-run the prior repro or redo completed work. A “let me verify from scratch” pass means you’re treating the trail as untrustworthy when it’s authoritative.
+4. **Route the remaining work to the matching playbook** and pick the verdict: continue execution, ship a finished recommendation, ratify or override a prior conclusion, or postmortem a failed run. The pickup playbook ends there; the routed playbook owns the rest.
+5. **Verify the inherited claims against the original goal on the real artifact** (the `prove-it-works` principle). A passing prior self-report is not proof.
+
+**Reply**: where the prior agent stopped, what you inherited vs redid (ideally nothing redone), the resume point, and the outcome. Trigger it inside `/poteto-mode` with “take over this branch — don’t redo finished work”. See [Session pickup](/en/docs/reference/playbook-cheatsheet/#session-pickup).
+
+## Pause safely: leave a checkpoint a cold start can resume from
+
+**You own a clean stop: leave a checkpoint a cold-start agent can resume from.** Explicit only — on “keep going”, “going to bed, keep going”, or “don’t stop”, do not pause.
+
+1. **Stop at a safe boundary**: finish or back out of the current atomic step, start nothing new, and cancel any nested subagents.
+2. **Take no irreversible action to pause**: no PR and no push unless you already had one out.
+3. **Make the work durable**: commit uncommitted edits as one clear `wip:` commit on the current branch so nothing is lost. If the tree is broken, say so in the commit body in one line.
+4. **Write the resume note off-context**: intent, what you were doing, progress and what’s verified, current state, next steps, key files, gotchas. For the compaction trigger, write it to a file like `/tmp/<slug>-resume.md`. If a `show-me-your-work` trail exists, point at it instead of duplicating it.
+
+**Reply**: where you are in the loop, what’s on disk vs still in your head (paths, no diff dumps), the commits you made and whether the tree is clean, and the first action on resume. This is a pause, not a final report. See the full contract on [Overnight runs](/en/docs/practice/overnight/) and [Pause safely](/en/docs/reference/playbook-cheatsheet/#pause-safely).
+
+## Worktree cleanup: the one playbook that deletes user state
+
+This is the one playbook that deletes user state with no code review to catch a slip, so the gates below are the review.
+
+1. **Snapshot and audit**: record `df -h /`, then run `scripts/worktree-audit.sh [-b <pr-base-ref>] [repo-path]` (the `build-the-lever` principle). Without `-b` it checks `MERGED` against `origin/HEAD`, so pass `-b origin/<branch>` when PRs target another branch. It reads paths from `git worktree list`, never hand-typed, since a hand-typed `myrepo-worktrees/x` misses one that lives at `.cursor/worktrees/myrepo/x` (the `encode-lessons-in-structure` principle). It classifies each worktree by size, age, merge state, uncommitted work, PR state, and the newest chat that touched it, then suggests a bucket. The transcript scan is slow, so background it.
+2. **The bucket is advice, not permission**: the pinned and active chats are the real artifact (the `prove-it-works` principle). Get that set from the user or sidebar and cross-check every candidate; the lever has marked a pinned worktree `safe`, so the pinned set wins.
+3. **Verify usage before deleting**: for every `verify-recent-chat` row, or anything you doubt, fan subagents out to read the transcripts and report whether the chat is pinned or ongoing and which worktrees it touches. A pinned chat spawns arena and repro trees into sibling worktrees via background subagents, and those are in use even when their names never hit the sidebar.
+4. **Pause on irreversible loss**: `wip:N` is N tracked uncommitted edits — show the diff and get a decision first, since removing a clean worktree is recoverable from its branch but uncommitted work is gone. `scratch:N` is untracked throwaway, safe to drop, but name the files. Clean, merged, and not-in-use proceeds; `wip` and in-use pause.
+5. **Prune the confirmed set**: per path, `git worktree remove --force <path>`. If the dir survives on ignored build artifacts, `rm -rf` it, then `git worktree prune`. Branch refs survive, so no commits are lost. Confirm with `df -h /` and re-list.
+6. **Simulators and other reclaimers**: simulators are usually the next-biggest win. `xcrun simctl --set testing delete all` (XCTestDevices clones), `xcrun simctl delete unavailable`, and `xcrun simctl runtime list` then `runtime delete <id>` for old runtimes. More when needed: Xcode `DerivedData` and `iOS DeviceSupport`, `~/Library/Application Support/Cursor` (`state.vscdb.backup`, and `snapshots/roots/<root>` where a `<root>` named for a folder you opened as a workspace balloons), and package caches (pnpm, uv, brew, yarn). Clear only caches the user has not said to keep.
+
+**Reply**: `df -h /` before and after with space reclaimed, the worktrees pruned, and a one-line reason for each held back (in-use by which chat, or uncommitted work). See [Worktree cleanup](/en/docs/reference/playbook-cheatsheet/#worktree-cleanup).
+
+## Autonomous run (brief): define done, then drive to it without stopping
+
+**You own the exit condition. Define done, then drive to it without stopping.** For full usage see [Overnight runs](/en/docs/practice/overnight/) and [Autonomous run](/en/docs/reference/playbook-cheatsheet/#autonomous-run).
+
+1. Before the first iteration, state the exit condition as a checkable predicate (tests green, repro fixed, all N PRs merged, pixel-diff zero).
+2. Pick the wake mechanism for your harness: `/loop` is built into Cursor and Claude Code, not a pstack skill. With an event to watch (CI, a merge, a ref advancing), a watcher subagent wakes you on the event with a long heartbeat fallback; with no event, a fixed-interval heartbeat sized to when the result is worth re-checking.
+3. Each iteration makes the smallest change the evidence justifies and verifies it against the predicate. Commit if it advanced, discard changes that didn’t help, and revert any “might help” belt-and-suspenders.
+4. Mid-run discoveries that support the goal (broken skills, related bugs, flaky verifiers, review noise, tooling failures, orphaned follow-ups) are yours to fix; put out-of-band fixes in their own PR. Surface only irreversible actions, genuine product or preference calls, or a real dead end.
+5. Checkpoint every iteration via `show-me-your-work`: one row for what changed and whether the predicate moved.
+6. Stop when the predicate is met. A plateau is not a stop — pivot your approach and keep going — and never quietly relax the predicate to declare victory.
+
+## Sources
+
+- [Guide 04 · Design before you write code](https://github.com/backnotprop/pstack/blob/main/docs/guide/04-design.md)
+- [Multi-phase plan playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/multi-phase-plan.md)
+- [Prototype playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/prototype.md)
+- [Visual parity playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/visual-parity.md)
+- [Session pickup playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/session-pickup.md)
+- [Pause safely playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/pause-safely.md)
+- [Worktree cleanup playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/worktree-cleanup.md)
+- [Autonomous run playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/autonomous-run.md)

@@ -1,0 +1,162 @@
+---
+title: 安装与 harness 适配
+description: 按你的 harness 生成安装命令：Cursor、Claude Code、Codex、Antigravity、Hermes Agent、OpenCode、Pi 及其他 Agent Skills harness，含依赖表与 Cursor 专属功能的跳过规则。
+icon: Download
+updatedAt: "2026-12-26"
+readingTime: 9 分钟
+---
+
+<Callout type="info" title="先选 harness，再复制命令">
+pstack 是一组纯文本 Agent Skills（`skills/<name>/SKILL.md`），不依赖 Cursor。下面的生成器按你的 harness 与安装方式给出准确命令、调用写法与模型设置文件路径。
+</Callout>
+
+<HarnessInstallGenerator lang="zh" />
+
+## 各 harness 安装详解
+
+### Cursor（原生环境）
+
+在 Cursor 聊天里发送：
+
+```text
+/add-plugin pstack
+```
+
+Cursor 确认插件已安装即可。技能保持原名，例如 `/poteto-mode`、`/setup-pstack`。也可以用 skills CLI 安装：`npx skills add backnotprop/pstack`，CLI 会列出全部 60 个技能供搜索勾选，再选择目标 agent。
+
+Cursor 专属能力全部可用：Automations、Bugbot、云代理、内建 PR 工具、`/loop` 与 Custom Modes。`/setup-pstack` 写入带 `alwaysApply: true` 的 `~/.cursor/rules/pstack-models.mdc`，新会话自动加载。
+
+### Claude Code
+
+在 Claude Code 里依次运行：
+
+```text
+/plugin marketplace add cursor/plugins
+/plugin install pstack@cursor-plugins
+```
+
+Claude Code 会给插件命令和 agent 加前缀：`/poteto-mode` 要写成 `/pstack:poteto-mode`，`poteto-agent` 是 `pstack:poteto-agent`。第三方市场默认关闭自动更新——在 `/plugin` 的 marketplaces 标签里选中 `cursor-plugins` 开启 auto-update，或手动运行：
+
+```bash
+claude plugin update pstack@cursor-plugins
+```
+
+`/pstack:setup-pstack` 把模型规则写到 `~/.claude/rules/pstack-models.md`，Claude Code 会把 `~/.claude/rules/` 下的每个文件加载进新会话。Cursor 专属功能（Automations、Bugbot、云代理）会跳过，并在回复里写一行 `Skipped in Claude Code: …`。完整映射见源仓库 [docs/harness/claude-code.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/claude-code.md)。
+
+也可以只用 skills CLI 装成独立技能（调用名不带 `pstack:` 前缀）：
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+### Codex
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+Codex 会忽略 `disable-model-invocation: true`，所以镜像给每个受影响的技能带了 `agents/openai.yaml`，告诉 Codex 同样的事：这些技能不进启动 prompt，用 `$skill`（例如 `$poteto-mode`）仍可调用。模型设置写到 `~/.agents/pstack-models.md`，pstack 技能在选模型时会读取它。
+
+### Antigravity
+
+插件安装（推荐，技能写成 `/pstack:<name>`）：
+
+```bash
+agy plugin install https://github.com/backnotprop/pstack
+```
+
+也可以把仓库放进 `.agents/plugins/`（工作区）或 `~/.gemini/config/plugins/`（全局），Antigravity 直接读取根目录 `plugin.json`。插件会注册内置技能与 `comment-sicko` agent，并避开 Antigravity 内建的 `/swarm` 命令。
+
+独立技能安装（技能写成 `/<name>`）：
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+独立安装时如果 Antigravity 自带的 `/swarm` 抢了优先级，直接读 `<pstack>/skills/swarm/SKILL.md`，或改用插件安装得到 `/pstack:swarm`。
+
+Antigravity 的模型映射与其他 harness 不同：`invoke_subagent` 只接受四个层级 `inherit`、`flash_lite`、`flash`、`pro`，**不要写 Cursor slug**；面板不保证跨厂评委；`/loop` 对应 `schedule`，`AskQuestion` 对应 `ask_question`，`control-ui` 用内建 `browser` 子代理。完整映射见 [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md)。
+
+### Hermes Agent
+
+按需逐个安装（把 `<name>` 换成技能名）：
+
+```bash
+hermes skills install backnotprop/pstack/<name>
+```
+
+或者克隆仓库，把它的 `skills/` 目录加进 `config.yaml` 的 `skills.external_dirs`，Hermes 就地加载每个技能：
+
+```bash
+git clone https://github.com/backnotprop/pstack.git
+```
+
+Hermes 没有技能 slash 命令，用「use the **poteto-mode** skill」这样调用。它忽略 `disable-model-invocation: true`，所以只装你要的技能，其余用 `hermes skills config` 关掉，必要时调大 `skills.index_desc_limit`（默认 60）。默认一次运行最多 2 个子代理、并发 3 个，且不给子代理逐次指定模型；没有 `advanced-delegation` 插件时所有角色都跑父模型。完整映射见 [docs/harness/hermes.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/hermes.md)。
+
+### OpenCode、Pi 与其他 Agent
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+- **OpenCode**：子代理工具是 `task`（`subagent_type: "general"`），结构化提问是 `question`；会话记录在 `~/.local/share/opencode/storage/`。
+- **Pi**：装到 `.pi/skills/` 或 `~/.pi/agent/skills/`；会话记录在 `~/.pi/agent/sessions/`。Pi 没有内建 `/loop`，两次检查之间用带定时的 shell 命令等待；没有子代理工具时，各步骤按顺序自己做。
+- **其他 harness**：任何支持 [agentskills.io](https://agentskills.io) Agent Skills 格式的 agent 都可以用 skills CLI 安装；遇到 Cursor 专属工具名时，按 `poteto-mode` 的 Harness 段落映射，或说明没有该工具并跳过。
+
+## 哪些技能要一起装
+
+源 README 列出了「技能 → 还要装什么」的依赖表。19 个技能不调用其他 pstack 技能，可以单独安装：
+
+`unslop`、`bro`、`how`、`why`、`tdd`、`typescript-best-practices`、`arena`、`swarm`、`interrogate`、`reflect`、`show-me-your-work`、`figure-it-out`、`automate-me`、`correct`、`benchmark-checklist`、`in-your-own-words`、`sharpen`、`reframe`、`statechart`
+
+会调用其他技能的：
+
+| 技能 | 还要装 |
+| --- | --- |
+| `teach` | `how`、`why` |
+| `technical-writing` | `unslop` |
+| `architect` | `arena` |
+| `blast-radius` | `arena`、`how`、`why`、`unslop` |
+| `create-verification-skill` | `maintain-verification-skill` |
+| `create-formal-verification-skill` | `maintain-formal-verification-skill`、`statechart` |
+| `no-prose` | `poteto-mode`、`principle-encode-lessons-in-structure` |
+| `ketchup` | `bro` |
+| `ketchup-video` | `ketchup`、`bro` |
+| `poteto-mode` | 全部 `principle-*` 与大多数其他技能 |
+| `poteto-help` | 你想请教的那个技能 |
+
+> 想省事就直接全装：`npx skills add backnotprop/pstack` 在列表里全选即可。
+
+## 模型设置文件写在哪
+
+| Harness | 设置文件 | 何时生效 |
+| --- | --- | --- |
+| Cursor | `~/.cursor/rules/pstack-models.mdc`（带 `alwaysApply: true` frontmatter） | 新会话自动加载 |
+| Claude Code | `~/.claude/rules/pstack-models.md`（无 frontmatter） | 新会话自动加载 |
+| Codex / Pi / OpenCode / Antigravity / Hermes / 其他 | `~/.agents/pstack-models.md`（无 frontmatter） | 不自动加载；pstack 技能在选模型时读取 |
+
+在 Claude Code 里，如果 `~/.claude/rules/pstack-models.md` 不存在，技能会退回去读 `~/.agents/pstack-models.md`（旧版本写的位置）。各 harness 的模型值写法不同：Claude Code 用 `opus high` 这样的 `<model> <effort>`，Antigravity 用 `inherit` / `flash_lite` / `flash` / `pro`，其他 harness 写你的子代理工具接受的模型名。详见[模型与预算](/zh/docs/getting-started/setup-pstack/)。
+
+## 装完怎么确认
+
+1. 新开一个会话（模型规则只对新会话生效）。
+2. 输入 `/poteto-help how do i get started`（Claude Code 是 `/pstack:poteto-help`，Codex 是 `$poteto-help`）。它只回答、不启动工作，会给你一条可发送的 prompt 和来源链接。
+3. 接着跑 `/setup-pstack` 选模型与预算，然后开始第一个真实任务。
+
+<Callout type="warn" title="安装本身不会改变任何行为">
+只有 `/setup-pstack` 会按你的话自动加载；其他技能要么由你输入调用，要么由 `/poteto-mode` 在步骤需要时调用，它不会把每个技能都跑一遍。安装后不调用，pstack 什么也不做。
+</Callout>
+
+## 更新与卸载
+
+- **Claude Code 插件**：手动更新用 `claude plugin update pstack@cursor-plugins`；或在 `/plugin` 的 marketplaces 标签为 `cursor-plugins` 开启自动更新。
+- **skills CLI 安装**：重新运行 `npx skills add backnotprop/pstack` 即可更新所选技能。
+- **Cursor 插件**：在 Cursor 的插件 / Customize 面板里管理 pstack 插件。
+- **卸载**：在对应 harness 的插件或技能管理里移除；模型规则文件（`pstack-models.mdc` / `pstack-models.md`）可以保留或手动删除。
+
+## 来源
+
+- [pstack README · Install](https://github.com/backnotprop/pstack/blob/main/README.md)
+- [官方指南 01 · Set up pstack](https://github.com/backnotprop/pstack/blob/main/docs/guide/01-setup.md)
+- [docs/harness/claude-code.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/claude-code.md) · [antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md) · [hermes.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/hermes.md)
+- [poteto-mode SKILL.md · Harness](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)

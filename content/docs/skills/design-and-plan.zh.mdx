@@ -1,0 +1,223 @@
+---
+title: 设计与规划：写代码前先定形状
+description: 写代码前先定形状：/architect 与 /arena 定类型、边界并融合多个候选，/swarm 并行覆盖，/interrogate 对抗评审；先原型、先 README、设计定下再写计划，/sharpen、/reframe、/figure-it-out 把任务想深、说清并设计成可审计的流程。
+icon: PenTool
+updatedAt: "2026-12-26"
+readingTime: 12 分钟
+---
+
+<Callout type="info" title="一句话">
+设计事故有两个常见来源：直接接受 agent 的第一次设计，以及反复打磨一份没有任何代码验证过的计划。这一页的工具让你先定形状、用原型回答开放问题、把文档写成目标，最后才写计划。
+</Callout>
+
+对一次困难的设计只试一次，会把模型想到的第一个形状锁死。`/architect` 在实现前定类型和边界；`/arena` 让多个候选做同一份 brief，再把最好的部分融合进来；`/interrogate` 让别的模型尝试打破结果；任务要的是覆盖而不是设计综合时，`/swarm` 把切片或赛马扇出，再汇总成一份报告。
+
+pstack 故意没有规划技能：最好的规格是代码。它让你用代码来规划——原型回答开放问题，README 或教程设定目标，书面计划留到最后。确实想要一份计划时，等设计定下来，在 `/poteto-mode` 里说「把这个设计变成一份计划」，它会走 Multi-phase plan playbook（见[多阶段计划](/zh/docs/practice/multi-phase-plan/)）。
+
+<SkillDetailList lang="zh" ids={["architect","sharpen","reframe","figure-it-out"]} />
+
+## 用 /architect 在写代码前定形状
+
+**什么时候用**：要写一段跨函数边界的代码，或要移动所有权时，先用 `/architect` 把类型、签名与模块边界定下来。`/poteto-mode` 遇到跨边界的改动会自己触发它；你直接点名，通常是因为想要比默认更多或更少的审视。
+
+**怎么发**：
+
+```text
+/architect 写代码前先设计导入管线，我最在意调用方怎么用。
+```
+
+```text
+/architect 写代码前先设计 webhook 限流。先把设计给我看，确认后再写代码。
+```
+
+**你会得到什么**：它先追踪改动触及的每个系统，再画出两种不同的形状（类型、签名、模块边界），选「每份状态只有一个主人、每件事只有一种做法、调用方知道得最少」的那一种。大型或有争议的设计，它会转为运行 `/arena`，而不是独自画草图。设计也不是圣物：如果同一个绕行方案反复回来，`/architect` 会重新设计，而不是继续在补丁周围打补丁。
+
+**注意**：不要接受你看到的第一个设计；也不要在绕行补丁上抛光，让 `architect` 重画形状。
+
+## 用 /arena 同题多候选，再融合最好的部分
+
+`/arena` 是底层的通用工具：`/architect` 碰到大型或有争议的设计会直接调用它；命名、格式、算法这类独立决策，也适合直接用它。反过来，要覆盖切片或并行检查时用 `/swarm`，不是 `/arena`。
+
+**你会得到什么**：N 个子代理并行尝试同一份设计或代码 brief，各写各的 worktree 或输出目录。只读评委来自与父代理不同的模型厂商，按 rubric 给每个候选打分；如果没有其他厂商的模型可用，协调者会跳过评委、自己挑 base。协调者通读每个候选，选一个 base，把落选者最强的点嫁接进来，再验证合成结果。候选面板来自 `/setup-pstack` 的配置（[模型与预算](/zh/docs/getting-started/setup-pstack/)），可以按任务调整。若候选之间分歧巨大，说明 brief 没写清，应该重新框定再跑，而不是把分歧折中。
+
+**怎么发**：
+
+```text
+/arena 把我的 prompt 原样交给竞技场，我想对比他们的方案和你的。
+```
+
+```text
+/arena 这次给 5 个候选，缓存键格式以后改起来很贵。
+```
+
+**注意**：决定越重要，要的候选越多；不重要时可以少要。完整流程、评委与融合细节见[验证与评审](/zh/docs/skills/verify-and-review/)。
+
+## 用 /swarm 并行覆盖切片与赛马
+
+**什么时候用**：覆盖矩阵、一组并行检查、gauntlet 赛道、探索分区，或预先声明赛道的赛马——并行能买到覆盖率，或让独立检查赛跑时。`/arena` 给每个 worker 同一份设计或代码 brief 再选 base 嫁接；`/swarm` 是切分切片或跑预先声明规则的赛马，并把结果汇总成一份报告，没有选 base 与嫁接的那套仪式。
+
+**怎么发**：
+
+```text
+/swarm 按各自的 check.sh 检查 packages/ 下每个包，一包一个 worker，汇总一份报告。
+```
+
+**你会得到什么**：N 个 worker 各管一个独立切片，各带自己的范围和检查，汇报 `PASS`、`ISSUES` 或 `BLOCKED`。父代理等齐所有 worker，返回一份紧凑报告，含结果表、问题一句话列表、缺口或掉队的 worker，以及用到的赛马规则。worker 的汇报必须带证据；缺少 brief 要求的 SHA 或测量方法的结果会被丢掉并重跑一次，第二次再缺就记为缺口，而缺口不算通过。详见[验证与评审](/zh/docs/skills/verify-and-review/)。
+
+## 用 /interrogate 让别的模型来打破它
+
+**什么时候用**：有一个改完的改动想被挑毛病；一个你看不准的小改动只需要 `/interrogate`；一个有争议、反转代价又高的设计，先 `/architect`，交付前再 `/interrogate`。
+
+**怎么发**：
+
+```text
+/interrogate 整个分支，但挑剔一点。不要鸡蛋里挑骨头，除非是真 bug 或回归。
+```
+
+**你会得到什么**：改动和它的意图交给配置好的多个模型对手，每个对手在真实代码上跑一次来打破它。只有重跑能复现、且这个失败确实违背意图的发现才会保留。报告列出每个已验证的发现及其发现者，也列出每个对手丢弃了什么和原因；它不会应用任何修复。读一读 Dropped 列表，你可以推翻它的判定。
+
+**注意**：不要对着一份抽象计划派对手——没有代码在背后，一次运行能证明的破坏太少。先让原型把问题定下来，再评审造出来的东西。完整说明见[验证与评审](/zh/docs/skills/verify-and-review/)。
+
+## 用原型代替争论
+
+永远不要接受第一个设计。要几个候选，从你能看见的证据里挑：
+
+```text
+/poteto-mode 给新的下拉菜单做几个原型选项，截图或录视频给我对比。
+```
+
+[Prototype playbook](/zh/docs/reference/playbook-cheatsheet/#prototype) 在临时目录里搭一次性的草图，把变体放在同一个切换器后面，逐个驱动，截取截图或计时。它对行为和算法也适用，不只 UI。原型是用代码做规划：让 agent 通过跑点东西回答自己的开放问题，而不是来问你，也留出你想不到的选项的空间。
+
+同一个思路可以放大到真实设计：`/architect` 配合原型，再加一道人工审阅门：
+
+```text
+/poteto-mode 外部 webhook 要加限流。先 /architect 设计，再用原型回答开放问题。我审过再继续。
+```
+
+**注意**：原型是一次性的，不进生产源码；也不要拿对手去审一份抽象计划，先让原型把问题定下来。
+
+## 共享代码先写 README 或教程
+
+对于其他代码会使用的包或 API，先写用户会读到的那份文档：
+
+```text
+/poteto-mode 先写一份教程，讲我该怎么使用新的 config 包。然后 /teach me 为什么它比现在的好。
+```
+
+先写教程会强制你站在调用方视角：你把 API 讲给一个假想的用户听，再倒推出实现。这份文档还会变成 agent 检查自己工作的具体目标。如果文档本身很重要，点名 `/technical-writing`，让教程保持教程，不要漂移成参考和解释混在一起。
+
+## 设计定下来再写计划：Multi-phase plan
+
+pstack 故意没有规划技能。但设计定下来后，你确实可以要一份书面计划（[多阶段计划](/zh/docs/practice/multi-phase-plan/)）：
+
+```text
+/poteto-mode 把这个设计变成一份计划。小的可验证 PR，每个都有自己的验证步骤。
+```
+
+Multi-phase plan playbook 会先用原型把剩余开放问题定下来，再为每个 PR 写一节。开篇写清改什么、按落地顺序排列的 PR 编号、以及依赖图：哪些 PR 相互独立、直接从主干拉分支，哪些等哪些，每个可能动哪些文件。每节列出它依赖什么、改哪些文件、构建的那一个改动、你能看到的结果，以及验证。单靠测试通过不算这个证据。计划本身就是交付物，playbook 不会实现它；只有你说「开始」，执行才会启动。
+
+迁移时把标准说死在 prompt 里：
+
+```text
+/poteto-mode 计划把我们的 UI 库迁移到新的样式系统。小的可验证 PR，每个都有视觉回归检查。结果必须和原来完全一致，连 bug 也包含在内。
+```
+
+「连 bug 也包含在内」防止迁移途中悄悄修东西，否则新旧输出没法比较。跨很多天的项目，可以先把计划提交到仓库一段时间，让其他 agent 看到进行中的工作；工作落地后再删除。
+
+**注意**：计划必须在设计定下来之后再写，不要把一份没被代码检验过的计划拿来反复打磨。
+
+## 用 /sharpen 把 prompt 想深再重写
+
+**什么时候用**：不确定一条 prompt 是否对准，发出去之前先磨深它——更深，不是更大。
+
+**怎么发**：
+
+```text
+/sharpen 给新的计费服务写一份上手文档。
+```
+
+**你会得到什么**：它先做四件事，再重写你的 prompt：
+
+1. 说出这个领域的顶尖专家会做、而你没要求的事。
+2. 说出他们会从什么最原始的素材起步，而不是你已经消化过的材料。
+3. 说出他们会用的具体方法和工具。
+4. 说出除了你和 agent 之外，还有什么能证明结果是对的。
+
+然后它把你的 prompt 重写成要求「恰好是这些」的版本：重写后的 prompt 会让 agent 用原型回答任何实验能定下来的选择，并根据观察到的结果推荐选项；实验定不下来的产品或偏好选择留给你。它不做任务本身。读完重写版，再配上 `/poteto-mode` 发出去。
+
+## 用 /reframe 找到专业词，重写你的描述
+
+**什么时候用**：你说不清自己在建什么，所以也没法清楚地向 agent 提要求。它从你自己的文件、代码和描述开始，而不是从一份摘要开始。
+
+**怎么发**：
+
+```text
+/reframe 设置页有些字段立即保存，有些要提交才保存，用户会丢编辑。
+```
+
+**你会得到什么**：
+
+- 如果描述可能指不止一个问题，它先列出两三个可能的问题，每个配一个命名它的词和能区分它们的迹象；然后教最可能那个的词汇，并说明为什么选它。
+- 8–12 个按「会多大程度改变你要建的东西」排序的术语。每个给出词义（一句大白话）、对应你描述里的哪一部分、一个这样用过它的真实项目 / 论文 / 系统（附链接，每条都打开核对过），以及它能让你向 agent 要求什么。
+- 2–3 个用别的名字解决过同形问题的邻近领域：什么能迁移、类比在哪里失效、哪些词可以带回来。
+- 指出你没提到但该关心的事，然后用新词重写你的描述。
+
+重写后的描述可以直接发送，也可以再跑 `/sharpen`。
+
+### /sharpen 与 /reframe 的区别
+
+| | `/sharpen` | `/reframe` |
+| --- | --- | --- |
+| 起点 | 你已经写好的 prompt | 你的描述、文件和代码 |
+| 它给你什么 | 把任务想深后重写的 prompt | 8–12 个按影响力排序的专业术语，与用新词重写的描述 |
+| 核心动作 | 把任务做深，不把它做大 | 教会你专家词汇，换掉你的描述 |
+| 会做任务吗 | 不会 | 不会 |
+
+## 用 /figure-it-out 设计可审计的 playbook
+
+**什么时候用**：任务匹配不上任何更窄的 playbook——大型迁移、宏大的多部分改动，或你离开后要由人审阅的工作；尤其适合大型、跨切面、无人值守的运行。
+
+**怎么发**：
+
+```text
+/figure-it-out 把所有包迁到新的 store，每个都转换并合并完。我一天看两次。
+```
+
+**你会得到什么**：在写任何代码之前，交付物就是工作流本身——一组按任务规模调整严谨度的阶段，跑科学方法，并留下一条你离开后也能审计的决策轨迹：
+
+- **框定**：完成标准是一条可证伪的谓词；范围量化到粗略单位与工作量；严谨度偏向高（单向门和高爆炸半径给更多，可逆低风险步骤给更少；严谨度是关卡和产物，不是「更努力」）。先展示框定与权衡；多小时的运行会要一个检查点。
+- **设计工作流**：拆成可独立落地的原子单元，最未知的先做；验证骨架先于功能，并从改动前状态捕获基线，让检查读起来是「旧值对比新值」。只为单向门决策跑 `/architect`。并行只在接缝处发生，每个 worker 有自己的 worktree 或分支；写下的阶段列表就是交给人的审阅物。
+- **运行循环**：每个单元是一次实验——写下假设，做最小改动，在真实产物上按谓词测量，推进了就保留，没推进就回滚。结论只有 `VERIFIED`、`NOT VERIFIED` 或 `INCONCLUSIVE`；inconclusive 不算通过，也不藏起负面结果。
+- **保留审计轨迹**：通过 `/show-me-your-work` 记录决策，通常提交这条记录，让审阅者能在 PR 里读到。
+- **整体验证与交回**：在真实产品上按最初的谓词检查整体，而不只是检查验证骨架；反复出现的纠正要编码成关卡、lint、检查或脚本。
+
+**注意**：已经定下来的设计不要再跑第二次 `/arena`，那是过度工程。完整过夜契约见[过夜运行](/zh/docs/practice/overnight/)。
+
+## 一个任务值得多少设计工作
+
+不是每个改动都需要这一整套；大多数改动一个都不需要。一个粗略的阶梯：
+
+| 任务长什么样 | 用什么 | 说明 |
+| --- | --- | --- |
+| 一个小而完整的改动，只是你看不准 | 只用 `/interrogate` | 让对手跑一次，只留能复现的发现 |
+| 改动跨函数边界，或移动所有权 | `/architect` | 设计大或有争议时，它会带上 `/arena` |
+| 独立决策，多试几次会有帮助（命名、格式、算法） | 直接用 `/arena` | 同题多候选，再融合最好的部分 |
+| 覆盖矩阵、一组并行检查、预先声明赛道的赛马 | `/swarm` | 切分切片或赛马，汇总一份报告 |
+| 开放问题跑一下就能回答（布局、耗时、做法） | 原型，不要辩论 | Prototype playbook |
+| 有争议且反转代价高的设计 | `/architect`，交付前再 `/interrogate` | 先定形状，再让对手打破它 |
+| 工作跨多个 PR | 设计定下后写计划 | Multi-phase plan playbook，不实现 |
+
+`/poteto-mode` 已经会应用这个阶梯：跨边界的改动会自己触发 `/architect`，所以你直接点名这些技能，主要是想要比默认更多或更少的审视。注意：不要把 `/architect 然后 /arena 然后 /interrogate` 当成手写清单塞进 prompt，playbook 自己会排序，手写的顺序常常会打乱或漏掉步骤；只有想覆盖某个默认选择时才点名技能。
+
+## 来源
+
+- [官方指南 04 · Design before you write code](https://github.com/backnotprop/pstack/blob/main/docs/guide/04-design.md)
+- [architect SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/architect/SKILL.md)
+- [arena SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/arena/SKILL.md)
+- [swarm SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/swarm/SKILL.md)
+- [interrogate SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/interrogate/SKILL.md)
+- [sharpen SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md)
+- [reframe SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/reframe/SKILL.md)
+- [figure-it-out SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/figure-it-out/SKILL.md)
+- [prototype playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/prototype.md)
+- [multi-phase-plan playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/multi-phase-plan.md)

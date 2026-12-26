@@ -1,0 +1,12 @@
+{
+  "title": "教程文档",
+  "pages": [
+    "index",
+    "getting-started",
+    "core",
+    "skills",
+    "principles",
+    "practice",
+    "reference"
+  ]
+}

@@ -1,0 +1,250 @@
+---
+title: "Build & Clean: build the change, then clean the diff"
+description: Prompts for the four build playbooks, Hillclimb and the two forensics playbooks, /tdd and the TypeScript rules, plus how /unslop, /no-comments, /no-prose, and /technical-writing split cleanup before you commit.
+icon: Hammer
+updatedAt: "2026-12-26"
+readingTime: 12 min
+---
+
+<Callout type="info" title="The short version">
+Every build playbook shares one discipline: **state what you observed, and let the playbook demand the evidence**. You don’t list steps in the prompt. Bug fix reproduces first, Feature settles shape first, Refactoring pins behavior first, and Perf issue captures a baseline first. This page is compiled from guide chapter 5; source links are at the bottom.
+</Callout>
+
+## The seven skills on this page
+
+<SkillDetailList lang="en" ids={["tdd","typescript-best-practices","unslop","technical-writing","no-comments","no-prose","make-bot-ui"]} />
+
+## Four build tasks, one observed fact each
+
+Describe the task inside `/poteto-mode` and it matches a playbook (full steps live in the [Playbook cheatsheet](/en/docs/reference/playbook-cheatsheet/)). The prompt can be short, but it should say what you observed, what must not change, and what counts as the finish condition.
+
+### Bug fix: state the symptom, ask for a repro first
+
+```text
+/poteto-mode this command emits two records after a retry. repro first, then fix and verify.
+```
+
+- Matches [Bug fix](/en/docs/reference/playbook-cheatsheet/#bug-fix): reproduce → binary-search the cause → plan the fix (`/architect` first if it crosses a function boundary) → verify on the same surface → stage the failing repro before the fix → run Opening a PR.
+- Note: unit tests show branch behavior, not bug absence. “Inconclusive” or a different surface is not a pass.
+
+### Feature: say what must not change
+
+```text
+/poteto-mode add a --json flag. text output stays byte-identical. verify both forms.
+```
+
+- Matches [Feature](/en/docs/reference/playbook-cheatsheet/#feature): trace the subsystem → `/architect` for the shape → write the throughput checkpoint (blocking first steps, independent workstreams, shared mutable state, smallest safe decomposition) → delegate the implementation with a scope → verify on the matching surface → stack small, ordered commits.
+
+### Refactoring: pin behavior before the structure moves
+
+```text
+/poteto-mode move parsing into one module, zero behavior change. record the current output first and prove it's unchanged after.
+```
+
+- Matches [Refactoring](/en/docs/reference/playbook-cheatsheet/#refactoring): write a characterization test, snapshot, or equivalence harness that pins current behavior; type checks and lint are not a pin; then name the target shape, subtract before you add, move in small steps, and prove equivalence on the real artifact.
+- Note: if the cleanup uncovers a missing feature or a real bug, split it out and ship the structural change first. Large or cross-cutting structural work goes to `/figure-it-out`.
+
+### Perf issue: give a measurement, not an impression
+
+```text
+/poteto-mode startup takes 1.8s on this fixture. trace it, fix the measured cause, show me before and after.
+```
+
+- Matches [Perf issue](/en/docs/reference/playbook-cheatsheet/#perf-issue): capture a baseline trace → vet the baseline and every later number with `/benchmark-checklist` → try the performance mantras in order (don’t do it, don’t do it again, do it less, do it later, do it when they’re not looking, do it concurrently, do it cheaper) → compare artifacts before and after.
+- Note: `/benchmark-checklist` also runs inside Perf issue and Hillclimb. Don’t plan from a baseline you haven’t vetted.
+
+| Task | What the prompt must say | What the playbook adds |
+| --- | --- | --- |
+| Bug fix | Symptom + “repro first” | Binary search, same-surface verification, failing repro before the fix |
+| Feature | New behavior + what must not change | Named data shape first, throughput checkpoint, small commits |
+| Refactoring | “Zero behavior change” + how to prove it | Pinned behavior contract first, subtract before add, equivalence check |
+| Perf issue | A measured number + before/after | Baseline trace, mantra order, number vetting |
+
+## Sustained improvement: Hillclimb
+
+When one **number** has to keep improving toward a target, use the [Hillclimb](/en/docs/reference/playbook-cheatsheet/#hillclimb) playbook instead of a one-off Perf issue. Give it three things: the metric, a target, and a floor on attempts so one lucky early win can’t end the run. For example: “at least 50% better than baseline and at least 10 iterations.”
+
+```text
+/poteto-mode get export p50 to at least 50% faster than baseline over at least 10 iterations. freeze the measurement harness, one hypothesis per iteration, revert losers in full.
+```
+
+The discipline is **one change, one measurement, keep or revert**. Prove the harness’s sensitivity, vet it with `/benchmark-checklist`, then freeze it. Each attempt logs its hypothesis, change, before and after numbers, regression gate, and verdict in the decision log kept by `/show-me-your-work`. Accept a change only when it moves past noise and the regression gate stays green; revert everything else in full. One commit per accepted fix.
+
+## Diagnosis only: Runtime and Trace forensics
+
+Sometimes you want the cause before any fix. Both forensics playbooks return a diagnosis with a source location and don’t change code unless asked:
+
+- [Runtime forensics](/en/docs/reference/playbook-cheatsheet/#runtime-forensics): the symptom is live (a leak, an idle CPU spin, a visual glitch). Capture the live signal on the matching surface (CPU profile, heap snapshot, CDP trace), parse large artifacts in a subagent, prove the mechanism by instrumenting the running process, then map it back to a source line.
+- [Trace forensics](/en/docs/reference/playbook-cheatsheet/#trace-forensics): you already have a cpuprofile, trace, heapsnapshot, or spindump. Turn the fixed artifact into a queryable shape (for example, load it into sqlite), find the hot frame or the retainer chain from a leaked object to a GC root, then map to source. A frame with no source mapping is not yet a diagnosis.
+
+```text
+/poteto-mode here's a cpuprofile from the slow startup. tell me where the time goes and which source lines own it. no fix yet.
+```
+
+Once the cause is known, hand off to Bug fix or Perf issue.
+
+## Write the failing test first, then fix it (`/tdd`)
+
+`/tdd` is used only in two cases: you explicitly ask for TDD, a failing test, or a regression test; or the bug has a **cheap, local** test path. With context, two words are enough:
+
+```text
+/tdd implement
+```
+
+The workflow: understand the bug → choose the narrowest executable check → write the smallest test that fails for the **intended reason** (it encodes intended behavior, not the current implementation) → run it before fixing and confirm the failure reason → make the smallest production change → rerun the test green.
+
+When to skip it:
+
+- A test would need broad harness setup, brittle mocks, slow end-to-end infrastructure, production-only state, or the repro steps are vague.
+- The new test would mostly test mocks, encode current implementation details, depend on timing or unrelated global state, or be deleted right after proving the fix.
+
+The skill says so and uses the closest executable check instead: a targeted script, manual repro command, browser automation, snapshot comparison, log assertion, or focused integration check. **Prefer no new test over a bad test**; a real command is stronger evidence than a forced test. In its final reply it reports the evidence: the failing-before test and the failure it produced, the passing run, and why “failing before” could not be demonstrated.
+
+## Load the TypeScript rules by name (`/typescript-best-practices`)
+
+`typescript-best-practices` does not load on its own. When a task touches `.ts` or `.tsx` files, name it:
+
+```text
+/typescript-best-practices review the type changes in this diff
+```
+
+It turns the type-system-discipline principle into concrete rules. The ones you will reach for most:
+
+| Rule | What it says |
+| --- | --- |
+| Discriminated unions | Model variants with a `kind` literal discriminant, not optional-field bags |
+| Branded types | Use `& { readonly __brand: "X" }` so semantic primitives can’t be mixed up; a brand comes from a verifying guard, never from `as` |
+| Constructive modeling | Make the illegal value impossible to construct: `[T, ...T[]]` for non-empty, `start` plus `duration` for a range |
+| `unknown` over `any` | External data arrives as `unknown` |
+| Schemas before guards | Before a hand-written property guard, use the repo’s runtime schema library and infer the type from it |
+| Exhaustiveness | Inline `const _exhaustive: never = x;` in the default arm so a new variant breaks the compiler |
+| Boundary validation | Parse external data into a named domain type where it enters; trust types inside |
+| Real tests | Don’t mock what you can run; verify UI in a running build |
+
+The full rule table (`satisfies`, the narrowing hierarchy, object args, structured telemetry, and more) is in the source `SKILL.md`.
+
+## Cleanup before you commit: who cleans what
+
+Cleanup is not one job. The guide draws the lines clearly: `/deslop` cleans slop out of code, `/unslop` cleans AI tells out of prose, and `/no-comments` hands comments to a reviewer who didn’t write them. `/no-prose` audits agent-facing markdown, and `/technical-writing` sets the standard for docs, PR descriptions, and commit messages.
+
+**Cleanup division of labor**
+
+| Skill | What it cleans | Where it ships | Job in one line |
+| --- | --- | --- | --- |
+| `/deslop` | Code in the diff | `cursor-team-kit` (not pstack) | Removes narrating comments, unsupported defensive guards, dead compatibility paths, and unrelated edits before commit |
+| `/unslop` | Any prose: PR descriptions, commit messages, docs, replies | pstack | Scans for and rewrites AI tells while preserving meaning and tone |
+| `/no-comments` | Comments | pstack | Sends the comments to Comment Sicko, a read-only reviewer with fresh eyes, then fixes accepted flags |
+| `/no-prose` | Unstructured agent-facing markdown | pstack | Encodes enforceable rules as code, types, lints, or tests; prunes the rest by blinded ablation |
+| `/technical-writing` | Docs, RFCs, readmes, PR descriptions, commit messages | pstack | Picks the document mode first, then tightens sentence by sentence to Google developer style, STE, and Global English |
+
+<Callout type="warn" title="Pitfall: /deslop is not part of pstack">
+`/deslop` ships in the `cursor-team-kit` plugin. Without it, ask for the same outcome in plain words: “remove narrating comments, unsupported guards, dead compatibility paths, and unrelated edits.” The Opening a PR playbook runs `/deslop` before each commit; `poteto-mode` applies `/unslop` to PR descriptions and commit bodies.
+</Callout>
+
+## Cut the AI tells (`/unslop`)
+
+`/unslop` takes a target plus any extra rules you have:
+
+```text
+/unslop the readme changes, no emdashes
+```
+
+It reads terse prompts fine, such as `unslop that, tighten it`. It scans for a catalog of patterns and rewrites, for example:
+
+- Trailing “-ing” phrases that add no fact; vague attributions (“experts believe”) that either name a source or go;
+- AI vocabulary (additionally, crucial, delve, enhance, foster, landscape, pivotal, showcase, testament, underscore, vibrant);
+- “Not just X, but Y,” forced triples, several names for one thing, decorative emojis, chatbot pleasantries;
+- Em dashes and parentheses used in their place; bold lead-in labels that restate their line; headings not in sentence case;
+- Filler, more than one hedge, abstract metaphor nouns (substrate, wedge, nexus, paradigm, and so on).
+
+Rule numbers are stable ids that other skills cite. Rewrites keep the meaning and match the intended tone.
+
+## Strip comments with fresh eyes (`/no-comments`)
+
+Comments need their own pass, and not from the agent that wrote them: an author defends its comments the way you’d defend yours. Before review, hand them to fresh eyes:
+
+```text
+/no-comments the diff
+```
+
+`/no-comments` spawns Comment Sicko, a read-only reviewer with a short keep list:
+
+- Legal or license headers;
+- Doc comments that define a public API contract;
+- Non-obvious behavior forced by an external dependency, platform, vendor, or protocol we cannot reshape (a surprise in our own code gets no such pass; it is marked `MUST KILL` for a rename, extraction, type, or refactor that makes the behavior obvious);
+- `// prettier-ignore`; lint suppressions only when the rule is faulty, pedantic, or style-only;
+- Issue or RFC links that explain a constraint code cannot express.
+
+Everything else goes. For comments that claim a constraint (`do not remove`, `do not change wording`), the skill offers to encode the claim as a type, runtime check, test, or CI lint. With approval it encodes first, then deletes the comment; without approval it deletes the comment and reports the constraint as open. It fixes accepted flags at the root cause and never bolts on symptom guards.
+
+One community fix carried by the source mirror (backnotprop/pstack): when a comment claims a rule of something outside our code (a dependency, platform, or protocol) that the skill cannot check, it keeps the comment, marks it `REVIEW` with the rule it claims, and reports it open instead of deleting; one rejected review does not stop the whole run.
+
+## Audit agent-facing prose (`/no-prose`)
+
+```text
+/no-prose
+```
+
+`/no-prose` audits unstructured agent-facing markdown: `AGENTS.md`, `CLAUDE.md`, rules folders (such as `.cursor/rules/**`, `.claude/rules/**`), skills folders (such as `.cursor/skills/**`, `.claude/skills/**`, `.agents/skills/**`), and architecture or spec docs. Four steps:
+
+1. **Inventory and classify.** Judge each individual claim: restates code or types, mechanically enforceable, or irreducible judgment call. Multi-file audits record byte sizes before and after.
+2. **Enforce first, delete dead prose.** Delete claims that restate code, types, package scripts, or anything a linter or compiler check already enforces. Turn remaining enforceable claims into types, lints whose errors name the replacement, or tests; verify each new check fails on a real violation, then delete the replaced text completely. Never leave duplicate prose beside the check. Operational, runtime, and security rules stay until real enforcing code exists and passes verification.
+3. **Run a blinded ablation on surviving prose.** Follow the Eval playbook’s blinding rules: pick 1 or 2 real tasks from the repo, pre-register the prune bar, and run 3 fresh isolated replicates per condition: A full current instructions and skills, B domain-only instructions, C minimal root instructions only (zero skills, zero extra docs). Audit raw transcripts for which files were actually opened to catch leaks.
+4. **Prune by the rule and encode failures.** Report the A, B, C scorecard with medians; delete every doc, rule, or skill that misses the pre-registered bar and never rationalize keeping it. Turn recurring failure modes into tests, types, or lints instead of adding prose.
+
+It is the working form of the encode-lessons-in-structure principle; to install it alone, bring `/poteto-mode` and that principle skill with it.
+
+## Write docs to a standard (`/technical-writing`)
+
+```text
+/technical-writing review the readme changes
+```
+
+`/technical-writing` aims for prose a **tired engineer understands on the first read**. It picks the document mode first (Diátaxis):
+
+| Mode | What it answers |
+| --- | --- |
+| Tutorial | Learning by doing: say what the learner will build; every step has a visible result |
+| How-to | Steps to a goal: assume competence, action only, allow forks |
+| Reference | Facts for lookup: describe only, dry, complete, sure, mirroring the structure of the thing |
+| Explanation | Understanding and why: one bounded topic with context, decisions, history, tradeoffs; opinion lives only here |
+
+Then it tightens sentence by sentence: address the reader as “you” in the present tense, say who does what, write instructions as commands, put the condition before the instruction; one thought per sentence (split instructions over about 20 words and other sentences over about 25); never let “it,” “this,” or “which” point at something ambiguous; one name per thing everywhere; no slashes and no “(s).” The same applies to PR descriptions and commit messages (every layer except Diátaxis): a PR body is a one-minute briefing, so link swarm logs, SHA lists, or metric tables instead of pasting them. It applies `/unslop` to every doc it touches, so install them together.
+
+## Situational skill: a UI that wakes a bot (`/make-bot-ui`)
+
+This one is for Grok Bot users: build a custom page (a page, dashboard, or buttons) whose buttons wake a Grok Bot over a webhook routine. For example, a review queue where each swipe asks the bot to act on that item:
+
+```text
+/make-bot-ui a review queue page where each swipe asks the bot to act on that item
+```
+
+Key constraints:
+
+- **The sender key stays on the local server.** It never reaches the browser, the chat, or the skill. Buttons POST to the local server, and the local server POSTs to the webhook. Bind `0.0.0.0:<port>`, not `127.0.0.1`, or Tailscale peers cannot reach it.
+- **The URL and the key are collected differently.** The user may paste the webhook URL in chat. The sender key must go through a `secret-request` card; after submission the agent still cannot see the plaintext, reading it only from the connector’s credential file into server config without printing or logging it.
+- **The routine treats the POST body as untrusted data.** The routine prompt names the JSON fields the UI sends and matches the action; if there is nothing to report, the bot stays quiet.
+- **Probe before telling the user the UI is live.** POST a harmless payload whose action the prompt ignores and expect HTTP 200. POSTs time out at 8 seconds with one try and no retry; send no media bytes on the webhook, and append failing POSTs to a local log the routine can drain.
+- **Tailscale.** Agents on the computer share one Tailscale node, so don’t create a second hostname on an online node. Give both `http://<hostname>.<tailnet>.ts.net:<port>` and `http://<100.x.x.x>:<port>`, using HTTP unless the user asks for HTTPS. If Tailscale is missing, install it, start a node with a short hostname, and send the printed login URL to the user to approve in a browser; never ask for Tailscale credentials.
+
+## Pitfall: cleanup is not optional polish
+
+The guide calls this out on its own: a diff with narrating comments and defensive dead weight reads as **unfinished** to reviewers, and the extra code is where the next bug hides. If the diff feels padded, say `deslop it` before you commit, not after review calls it out.
+
+A few related reminders:
+
+- Comments get their own pass, and not from the agent that wrote them; a self-certified keep list is often just an excuse to keep the comment.
+- Agent-facing prose has a higher bar than human prose: one unhelpful sentence becomes an instruction a future agent follows. If `/no-prose` shows text misses the bar, delete it rather than keeping it because it “reads well.”
+- Cleanup stays cleanup: don’t smuggle in behavior changes. Ship refactors and cleanup separately so a reviewer can believe “zero behavior change.”
+
+## Sources
+
+- [Guide 05 · Build the change and clean the diff](https://github.com/backnotprop/pstack/blob/main/docs/guide/05-build-and-clean.md)
+- [tdd SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/tdd/SKILL.md)
+- [typescript-best-practices SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/typescript-best-practices/SKILL.md)
+- [unslop SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/unslop/SKILL.md)
+- [technical-writing SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md)
+- [no-comments SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/no-comments/SKILL.md)
+- [no-prose SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/no-prose/SKILL.md)
+- [make-bot-ui SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/make-bot-ui/SKILL.md)
+- [Comment Sicko reference](https://github.com/backnotprop/pstack/blob/main/skills/no-comments/references/comment-sicko.md)

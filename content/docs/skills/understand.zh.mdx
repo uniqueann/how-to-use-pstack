@@ -1,0 +1,204 @@
+---
+title: 理解与表达：改代码前先读懂
+description: 用 /how、/why、/teach、/recall 读懂现有代码、历史与自己的工作上下文；先跑只读调查，用 /in-your-own-words 复述目标，再用 /ketchup、/ketchup-video、/bro 轻松补看进展。
+icon: Eye
+updatedAt: "2026-12-26"
+readingTime: 11 分钟
+---
+
+<Callout type="info" title="一句话">
+改代码前先读懂：`/how` 讲代码现在怎么工作，`/why` 从记录里挖出为什么，`/teach` 把两者揉成让你真正学会的讲解，`/recall` 找回你自己最近的工作上下文；只想查清事实时，跑只读调查，别急着改。
+</Callout>
+
+改你没读懂的代码，是细微回归上线的常见方式，对你和对 agent 都一样。Agent 常以两种方式失败：要么误读了你要什么，要么缺少把活做对的上下文。第一种交给写 prompt 的方法（见[核心：/poteto-mode](/zh/docs/core/poteto-mode/)），这一页解决第二种。
+
+pstack 给你四种入口：`/how` 解释代码现在做什么，`/why` 挖出它为什么长成这样，`/teach` 把两者揉成一份讲解，`/recall` 重建你自己最近在一个主题上的上下文。它们都会让 agent 用自己的话解释，而这话是你可以检查的——这就是你监督一个可能比你更懂代码的 agent 的方式。
+
+<SkillDetailList lang="zh" ids={["how","why","teach","recall","in-your-own-words","ketchup","ketchup-video","bro"]} />
+
+## 先要发现，不要修复：只读调查
+
+病因还不清楚时，先要发现，不要修复：
+
+```text
+/poteto-mode 调查一下后台任务为什么每隔几小时就超时。告诉我已知什么、用了哪些数据、你最好的几个假设。先不要改任何代码。
+```
+
+「先不要改任何代码」会把请求路由到 [Investigation playbook](/zh/docs/reference/playbook-cheatsheet/#investigation)。它是只读的：追踪相关代码（动机类问题会加上 `/why`），产出带引用的解释，通常是 Overview / Key Concepts / How It Works / Where Things Live / Gotchas，或在选项之间做决定时给出带权衡表的建议。要求「用了哪些数据」会让 agent 把证据和猜测分开。调查发现指向某个修复时，把修复当成一个新任务重新开始，不要让调查顺手改代码。
+
+## 用 /how 追踪行为
+
+**什么时候用**：想知道某段代码现在怎么工作；改它之前的代码走读；放置、归属、分层问题（「这个该放哪」「哪个包拥有它」「这是不是对的层」）。问动机用 `/why`，`/how` 只讲现在怎么运转。
+
+**怎么发**：把你真正想问的问题问出来，把上下文写进问题里：
+
+```text
+/how 我们现在怎么去重通知？查订阅者时有没有 N+1？
+```
+
+```text
+/how 新代码里 webhook 签名校验应该放在哪一层，路由还是 service？
+```
+
+**你会得到什么**：它启动一个只读的通用子代理，在代码库里探索并一次写完解释。输出是给「不熟悉这个领域的资深工程师」看的：子系统架构、运行时流程、关键类型、不明显的细节，读完后脑子里要有一个足够扎实的心智模型，能自信地开始在这个区域工作。范围有歧义时，它会先说明自己的理解再探索，你可以随时纠正。
+
+**注意**：`/how` 回答的是运行时行为，不是「为什么当初这么设计」。也别因为「agent 反正会读代码」就跳过它：没有先追踪模型就开始改的 agent，容易在第一个看起来合理的位置修症状；先 `/how` 比修第二个 bug 便宜。
+
+## 用 /why 从记录里挖原因
+
+**什么时候用**：「为什么 X 这样工作」「为什么当初选了 Y」、设计理由、回归、事故复盘、有数据支撑的阈值。
+
+**怎么发**：
+
+```text
+/why 重试上限为什么设成 5 次？当年的理由现在还成立吗？
+```
+
+```text
+/why 通知去重为什么放在写入路径，而不是发送前？
+```
+
+**你会得到什么**：答案来自记录，而不是读代码猜：它读引入这段代码的提交和 PR 讨论，以及之后的每一次改动；记录太薄时再看其他来源。它会引用作者写下的原话，把自己的推断明确标成推断，并直说记录里没有回答的部分——「没人写下为什么」本身就是一种答案。两种技能天然能组合：当你怀疑历史能解释眼前的混乱时，`do why first then how` 是很好用的一句 prompt。
+
+**注意**：它的证据来自记录，不是代码走读；记录里没有答案时它会明说没有，不要把它当 `/how` 用。
+
+## 用 /teach 把你真正教会
+
+**什么时候用**：摘要不够，想真正理解一次改动或一个子系统；也可以用来让 agent 解释它自己的实现选择。
+
+**怎么发**：
+
+```text
+/teach me 这个 PR 怎么改重试。说服我它修的是根因而非症状。
+```
+
+```text
+/teach me 你为什么这样实现而不是用队列？权衡了什么，为什么？
+```
+
+**你会得到什么**：它建立在 `how` 和 `why` 之上，实际跑这两个技能（小改动可能只跑其中一个），把发现揉成一份用大白话讲的讲解：先给一句朴素的定义，再落到眼前的代码上，按你的问题决定深度，跳过你显然已经知道的。讲到三个以上部件的流程时，它不是一张图全画完，而是逐图推进，每张图只在上张基础上加一个部件。「说服我」这个框架很好用：它把讲解变成一场你可以检验的论证，而不是一次导览。教也在帮 agent——必须读代码、为每条说法拿证据，而不是自信地说完就走。
+
+**注意**：它会真的调用 `/how` 和 `/why`，所以比单次解释重；只是查一个事实时不需要它。
+
+## 用 /recall 找回最近的工作上下文
+
+**什么时候用**：开工或续做之前，重建你自己最近在一个主题上的状态；「帮我补一下」「我做到哪了」。
+
+**怎么发**：
+
+```text
+/recall 帮我补一下上周导出功能的进展
+```
+
+```text
+/recall 我昨天在虚拟列表上的工作，然后读这条 bug 报告。
+```
+
+**你会得到什么**：它从你自己的聊天历史、实时状态和共享记录（用户报告、既往修复、事故）里重建上下文，交回一份紧凑的当前状态简报：
+
+- **Capsule**：最多 5 条，说明这摊工作是什么、整体到哪一步。
+- **Threads**：每个线程一行，必须带且只带一个状态标签：`[merged #N]`、`[open PR #N]`、`[in flight <branch>]`、`[verified, uncommitted]`、`[reverted #N]` 或 `[planned, not started]`。
+- **Problems**：最多 5 个反复出现的问题，包括用户还在报的症状、以及已经合入又被回滚的修复。
+- **Next move**：当下最有用的下一步。
+
+聊天里的发现按 UUID 引用，共享记录的发现按来源引用（PR 号、ticket ID、聊天永久链接、错误追踪 issue）。它会把范围锁回去：默认窗口是最近 7 天，工作区默认当前项目，不经询问不会读其他项目的记录。如果你已经给了完整状态，它会直接用并跳过挖掘。
+
+**注意**：`/recall` 跨你最近的多次会话重建一个主题；只要恢复某一个具体会话时，用下面的 Session pickup。
+
+## 接手前序工作：Session pickup playbook
+
+**什么时候用**：另一个 agent（或上周的你自己）把一个分支留在半路。它不是独立技能、没有 slash 命令，是 `/poteto-mode` 里的 playbook（[步骤速查](/zh/docs/reference/playbook-cheatsheet/#session-pickup)）。
+
+```text
+/poteto-mode 接手这个分支。先读决策日志，弄清哪些做完了，然后从那里继续。不要重做已完成的工作。
+```
+
+**你会得到什么**：它定位前序轨迹（当前工作区的转写记录、云代理 URL 或已推送分支），把轨迹当作权威输入，而不是从头重推。它重建分支与 worktree 状态、已经落地的内容、未完成待办和做过的决策，对比已完成与未完成，点明续跑点；不重跑之前的复现，也不重做已完成的工作，然后把剩余工作路由到匹配的 playbook。最后它会在真实产物上按原目标验证继承来的说法——上一轮的自述通过不算证明。回复会写明：前一任停在哪、继承了什么、重做了什么（最好没有）、续跑点以及结果。
+
+**注意**：不要跳过这一页的技能、觉得「agent 反正会读代码」。没有先建立追踪模型就动代码，容易在第一个看似合理的位置修症状；先 `/how` 比修第二个 bug 便宜。
+
+## 先复述目标：/in-your-own-words
+
+**什么时候用**：面对嘈杂的报告（长帖、模糊的 bug），或担心 agent 会错意，先让它复述它认为你的目标是什么、想解决什么问题。
+
+**怎么发**：
+
+```text
+/in-your-own-words 读完这个帖子，复述你认为我想解决的问题，先不要改任何代码。
+```
+
+想在同一句里保留 playbook 路由，也可以这样发：
+
+```text
+/poteto-mode 读完这个帖子。用你自己的话复述底层问题。先不要改任何代码。
+```
+
+**你会得到什么**：它用自己的话复述你的目标与问题。错读会在复述里暴露，这时纠正只花一条消息，而不是一次错误的修复。在你分享自己的猜测之前，先让 agent 说出它自己的复述，否则你的猜测会把搜索范围缩到你指的地方。
+
+**注意**：`/in-your-own-words` 只做复述，不带 playbook；要复述作为第一步、后续还能接任务的，用 `/poteto-mode` 的写法。
+
+## 回来补看进展：/ketchup
+
+**什么时候用**：离开一阵回来，或会话自己跑了一段，想快速知道「上次我发言之后这里变了什么」，以及有哪些事等你拍板。
+
+```text
+/ketchup
+```
+
+**你会得到什么**：它只读、不改任何东西。窗口从你上一条消息开始（通知和子代理结果不算你的消息）。它用大白话和小图示说清发生了什么：内嵌的截图、视频或图表，每个你要求的事项一行总结（做成了什么、是完成了、还在跑、失败了还是没检查）。然后列出每一件等你拍板的事，每件带：要做的决定、你的建议（pick）、它给用户带来什么变化、证据和风险；只看回复就足以决定。回复会事项增多而变长，但不会为了字数砍事项。
+
+**注意**：它不会为了凑数编造数字，也不会画它没抓到的界面；没有事情发生、也没有事等你决定时，它会直说然后停下。
+
+## 用短视频补看：/ketchup-video
+
+**什么时候用**：想要同样的补看，但更愿意看一段带字幕的幻灯片短视频。
+
+```text
+/ketchup-video
+```
+
+**你会得到什么**：它沿用 `/ketchup`，但把「发生了什么」做成一段简短的带字幕幻灯片视频：用工作产生的截图、录像、diff 和数据，最多 10 张（越少越好），每张只讲一个点、都在同一幅图上变化，配一句约十个词的一行字幕，静音横屏；嵌入前会核对渲染文件，逐张看画面、测量每张停留时长。等你拍板的事项以文字列在视频下方；窗口从 `/ketchup-video` 之前你的上一条消息开始。在仓库外写文件、渲染视频，是它唯一被允许的「非只读」动作。
+
+**注意**：渲染失败时，它会用一行说明，然后只给你待决定事项。
+
+## 太技术了就用 /bro
+
+**什么时候用**：上一条回复技术上很全，但你还是没懂它到底说了什么。
+
+```text
+/bro
+```
+
+**你会得到什么**：把上一条消息用大白话重说一遍：不用术语，更短，更简单、更凝练，像一个真人跟另一个真人说话。`/ketchup` 借的是它的语气，不是它的任务。
+
+**注意**：它只复述上一条消息，不会重新调查，也不改任何东西；有新问题就直接问。
+
+## 四件套怎么选
+
+| 我想知道…… | 用什么 | 它读什么 | 产出 |
+| --- | --- | --- | --- |
+| 这段代码现在怎么工作、新代码该放哪 | `/how` | 代码库（一个只读子代理） | 子系统架构、运行时流程、关键类型与不明显的细节 |
+| 为什么这样设计、这个阈值哪来的 | `/why` | 提交记录、PR 讨论，记录太薄时再看其他来源 | 带引用的原因，区分作者原话与推断，并说明记录没回答的部分 |
+| 真正学会一次改动或一个子系统 | `/teach` | 调用 `/how` 与 `/why`（小改动可能只跑一个） | 由浅入深、逐图推进的讲解 |
+| 我最近在这个主题上做到哪了 | `/recall` | 你的聊天历史、实时状态（git / gh）、共享记录 | 当前状态简报：Capsule、Threads、Problems、Next move |
+
+### 几条容易混淆的边界
+
+- **`/recall` 与 Session pickup**：`/recall` 跨你最近的多次会话重建一个主题的上下文；要恢复某一个具体会话，或接手别人 / 上周留下的分支，用 Session pickup playbook。
+- **`/ketchup` 与 `/recall`**：`/ketchup` 只补看这个会话自你上次发言之后发生了什么，并列出等你拍板的事项；`/recall` 跨会话与共享记录重建一个主题的状态。`/ketchup-video` 是 `/ketchup` 的短视频版。
+- **`/in-your-own-words` 与 `/poteto-mode` 的复述**：前者只复述目标与问题，不带 playbook；在 `/poteto-mode` 里说「先复述、先别改代码」，复述会成为 playbook 的第一步。
+- **`/bro` 与 `/ketchup`**：`/bro` 只把上一条消息换成人话；`/ketchup` 盘点会话里发生的变化与等你决定的事，并借用 `/bro` 的说话方式。
+
+## 来源
+
+- [官方指南 03 · Understand the code before changing it](https://github.com/backnotprop/pstack/blob/main/docs/guide/03-understand.md)
+- [how SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/how/SKILL.md)
+- [why SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/why/SKILL.md)
+- [teach SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/teach/SKILL.md)
+- [recall SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/recall/SKILL.md)
+- [in-your-own-words SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/in-your-own-words/SKILL.md)
+- [ketchup SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/ketchup/SKILL.md)
+- [ketchup-video SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/ketchup-video/SKILL.md)
+- [bro SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/bro/SKILL.md)
+- [investigation playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/investigation.md)
+- [session-pickup playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/session-pickup.md)

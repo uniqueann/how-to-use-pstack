@@ -1,0 +1,33 @@
+---
+title: Scenario router (interactive)
+description: "“Which skill should I use?” An interactive version of the /poteto-help routing table: 36 scenarios, each with the recommended skill, a copyable example prompt, and a link to the full guide — plus 8 troubleshooting fixes."
+icon: Compass
+updatedAt: "2026-12-26"
+readingTime: 5 min
+---
+
+<Callout type="info" title="An interactive version of the /poteto-help routing table">
+In a real session you can also type `/poteto-help your question` (`/pstack:poteto-help` in Claude Code, `$poteto-help` in Codex). It only answers and never starts the work: it hands you a prompt to send and a link to the source, because a pstack run spends real tokens and you decide when to send it.
+</Callout>
+
+<ScenarioSkillPicker lang="en" variant="full" />
+
+## How to use this page
+
+1. Search for your situation or a skill name (e.g. “review”, “perf”, “/how”), or pick a family filter.
+2. Click the closest scenario on the left. The right side shows the recommended skill, what it does, a copyable example prompt, and links to the full guide and the source `SKILL.md`.
+3. If you’re still unsure, read “A run went wrong? 8 symptom fixes” at the bottom, or just ask `/poteto-help`.
+
+## Close calls worth knowing
+
+- `/how` explains what the code does now; `/why` explains the reasons; `/teach` runs one or both and explains the result plainly.
+- `/arena` gives every worker the same brief and merges the best parts; `/swarm` splits work into slices or a race and returns one report.
+- `/interrogate` reviews the diff; `/blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
+- `/recall` rebuilds context across recent chats; `/ketchup` covers only this chat since your last message; resuming one specific chat or branch is the Session pickup playbook.
+- `/figure-it-out` designs one rigorous run for large or unattended work; the Autonomous run playbook drives one task to a finish condition.
+- `/correct` starts from recurring agent mistakes and encodes fixes in the repo; `/no-prose` audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
+
+## Sources
+
+- [poteto-help SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/SKILL.md)
+- [Guide 10 · Recipes and pitfalls](https://github.com/backnotprop/pstack/blob/main/docs/guide/10-recipes-and-pitfalls.md)

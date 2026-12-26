@@ -1,0 +1,69 @@
+---
+title: "24 principles: steer by name"
+description: pstack ships 24 engineering principles as one-rule skills. You don’t invoke them — you say their names to redirect the agent in one phrase.
+icon: Scale
+updatedAt: "2026-12-26"
+readingTime: 8 min
+---
+
+<Callout type="info" title="Principles aren’t for memorizing; they’re for steering">
+`/poteto-mode` reads the index of 24 principles at the start of every multi-step task, applies the ones the task triggers, and names each applied principle in its reply along with the decision it changed. You don’t invoke principles; you use their names to steer. Each name points at a complete rule the agent has already read, so one phrase redirects the work more precisely than a paragraph of instructions.
+</Callout>
+
+## Steering in practice
+
+Say the agent is about to bolt a new adapter onto three existing ones:
+
+```text
+use subtract before you add. delete the obsolete adapters first, then design what's left.
+```
+
+Say it claims success because the build passed:
+
+```text
+apply prove it works. run the real import flow and show me the written records.
+```
+
+Say two parallel attempts are about to write to the same branch:
+
+```text
+separate before serializing shared state. give each attempt its own worktree, no locks.
+```
+
+Each phrase lands because the rule behind it is specific. The agent still has to say, in its reply, which decision the rule changed — **a principle citation with no decision behind it means the agent named the rule without applying it**.
+
+<Callout type="warn" title="How principles load">
+Principles are one-rule skills (`principle-*`) that `poteto-mode` cites in its replies. You rarely invoke one directly; typing `/principle-<name>` still loads one on demand. Each principle’s full rule lives in `skills/principle-<name>/SKILL.md` in the source repo.
+</Callout>
+
+## All 24 at a glance
+
+Grouped as in the official guide: one rule and one steer phrase each. Click “Source SKILL.md” for the full rule.
+
+<PrinciplesGrid lang="en" />
+
+## Which name to reach for
+
+| What you see | What to say |
+| --- | --- |
+| The agent is adding abstractions, layers, or compatibility shims | “use the laziness protocol”, “subtract before you add” |
+| Two fixes sharing one premise failed the same gate | “attack the premise: write the shared premise down and test it directly” |
+| Two parallel agents are about to write the same file or branch | “separate before serializing: own worktree each” |
+| It declares done because “the build passed” | “apply prove it works: run the real flow and show me the real output” |
+| It reports a shiny speedup number | “explain the number: what limits it?” |
+| It adds a guard on top of a symptom | “fix root causes: trace back to the first place the system went wrong” |
+| It’s writing the same reminder a second time | “encode lessons in structure: add a lint or a type” |
+| It dumps a huge output into the main thread | “guard the context window: route bulk reading to subagents” |
+| It stops to ask you a reversible little decision | “don’t block on me for reversible work: do it and show me the result” |
+
+## How principles relate to skills
+
+- The 24 principles are part of the 60 skill directories and can be searched and filtered in the [full skills catalog](/en/docs/reference/skills-catalog/).
+- Principles often pair with a concrete skill: `/benchmark-checklist` is the working form of Explain the Number; `/correct` applies Encode Lessons in Structure to a whole repo; `/architect` and `/arena` embody Exhaust the Design Space; `/no-comments`, `/unslop`, and `/no-prose` serve Minimize Reader Load.
+- Don’t memorize the list. Skim it now, then come back when you catch the agent doing something a name here would have prevented.
+
+## Sources
+
+- [Guide 08 · Steer with principle names](https://github.com/backnotprop/pstack/blob/main/docs/guide/08-principles.md)
+- [poteto-mode SKILL.md · Principles](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [skills/principle-*](https://github.com/backnotprop/pstack/tree/main/skills)

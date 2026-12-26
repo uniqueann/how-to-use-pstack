@@ -1,0 +1,76 @@
+---
+title: pstack Field Guide · From zero to fluent
+description: "An unofficial bilingual community guide to pstack: 60 skills, 22 playbooks, 24 principles, and three interactive lookups."
+icon: Compass
+updatedAt: "2026-12-26"
+readingTime: 6 min
+---
+
+<Callout type="info" title="Unofficial Community Guide">
+This site is community-maintained and is not affiliated with the authors of [backnotprop/pstack](https://github.com/backnotprop/pstack) or Cursor. pstack’s skills are MIT licensed. Everything here is compiled from the source repo’s 10 guide chapters, README, `docs/harness/*`, and the 60 `SKILL.md` files (synced commit `8b6f0a1`, 2026-12-24), with links back to the source on every page so you can check each claim.
+</Callout>
+
+## What is pstack
+
+pstack is the same engineering skill set Poteto uses daily at Cursor to ship high-quality code. It isn’t a model or a single IDE plugin — it is a folder of plain-text **Agent Skills** (`skills/<name>/SKILL.md`) that run in Cursor, Claude Code, Codex, Pi, OpenCode, Antigravity, Hermes Agent, and other harnesses.
+
+It has three parts:
+
+| Part | Count | What it does |
+| --- | --- | --- |
+| Functional skills | 36 | Concrete workflows for understanding code, design, building, verification, review, and reflection |
+| Principle skills | 24 | One rule each; `/poteto-mode` cites them in replies and you steer with their names |
+| Playbooks | 22 | Task routes inside `/poteto-mode`, not standalone skills — they have no slash command |
+
+pstack pushes back on high-throughput, low-quality AI slop. The goal isn’t more lines; it’s **fewer lines, each one proven**.
+
+## If you remember one thing
+
+Give the agent a goal and a check that can pass or fail, in your own words:
+
+```text
+/poteto-mode the export writes duplicate rows when a retry lands mid-run. repro first, then fix and verify.
+```
+
+You don’t name a playbook or list skills. “repro first” and a checkable finish condition are all the routing signal `/poteto-mode` needs: it matches the **Bug fix** playbook, copies its steps into the todo list, and calls the right skills as each step fires.
+
+## How to read this site
+
+- **New to pstack**: read [What is pstack](/en/docs/getting-started/what-is-pstack/) → [Install & harnesses](/en/docs/getting-started/install-and-harness/) → [Models & budget](/en/docs/getting-started/setup-pstack/) → [Core: /poteto-mode](/en/docs/core/poteto-mode/) → [Recipes & pitfalls](/en/docs/practice/recipes-and-pitfalls/).
+- **Installed, looking up a skill**: open the [Scenario router](/en/docs/reference/scenario-router/) to pick by situation, or search and filter the [full skills catalog](/en/docs/reference/skills-catalog/). The five [skill guides](/en/docs/skills/understand/) go deep by family, with example prompts.
+- **Steering the agent**: read the [24 principles](/en/docs/principles/), remember a few names, and say “apply prove it works. show me the real output.”
+- **Long runs and overnight work**: read [Overnight runs](/en/docs/practice/overnight/) and [Multi-phase plans](/en/docs/practice/multi-phase-plan/).
+
+## Three interactive lookups
+
+1. **[Scenario router](/en/docs/reference/scenario-router/)**: an interactive version of the `/poteto-help` routing table with 36 scenarios. Tap one to get the recommended skill, a copyable example prompt, and a link to the full guide. Eight “run went wrong” fixes sit at the bottom.
+2. **Install command generator**: on [Install & harnesses](/en/docs/getting-started/install-and-harness/) (and in the landing page’s four steps), pick your harness and install method to generate copyable commands, the invoke syntax, and the model settings path.
+3. **[Budget simulator](/en/docs/getting-started/setup-pstack/)**: pick `large`, `medium`, or `small` and preview the exact `pstack-models.md` (or Cursor’s `.mdc`) that `/setup-pstack` writes, with copy and download.
+
+Two more references: the [full skills catalog](/en/docs/reference/skills-catalog/) (60 skills, searchable, filterable by family, standalone-only toggle) and the [playbook cheatsheet](/en/docs/reference/playbook-cheatsheet/) (triggers and steps for all 22 playbooks).
+
+## Official 10-chapter guide ↔ this site
+
+| Official guide chapter | Page on this site |
+| --- | --- |
+| 01 Set up pstack | [What is pstack](/en/docs/getting-started/what-is-pstack/) · [Install & harnesses](/en/docs/getting-started/install-and-harness/) · [Models & budget](/en/docs/getting-started/setup-pstack/) |
+| 02 Route work through `/poteto-mode` | [Core: /poteto-mode and 22 playbooks](/en/docs/core/poteto-mode/) |
+| 03 Understand the code | [Skill guides · Understand & explain](/en/docs/skills/understand/) |
+| 04 Design the change | [Skill guides · Design & plan](/en/docs/skills/design-and-plan/) |
+| 05 Build and clean the change | [Skill guides · Build & clean](/en/docs/skills/build-and-clean/) |
+| 06 Verify and ship | [Skill guides · Verify & review](/en/docs/skills/verify-and-review/) |
+| 07 Run work while you sleep | [In practice · Overnight runs](/en/docs/practice/overnight/) |
+| 08 Steer with principle names | [24 principles](/en/docs/principles/) |
+| 09 Make it yours | [Skill guides · Reflect & improve](/en/docs/skills/reflect-and-improve/) |
+| 10 Recipes and pitfalls | [In practice · Recipes & pitfalls](/en/docs/practice/recipes-and-pitfalls/) |
+
+## Sources and license
+
+- Source repo: [backnotprop/pstack](https://github.com/backnotprop/pstack) (standalone mirror of `cursor/plugins/pstack`, MIT)
+- Upstream: [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack)
+- This site: [uniqueann/how-to-use-pstack](https://github.com/uniqueann/how-to-use-pstack) (MIT)
+- Synced commit: `8b6f0a1` (2026-12-24) · Site updated: 2026-12-26
+
+<Callout type="warn" title="About Cursor-only features">
+pstack was written for Cursor. In Claude Code, Codex, Pi, OpenCode, Antigravity, Hermes, and other harnesses, steps that need a Cursor-only feature (Automations, Bugbot, cloud agents) are skipped with a one-line note. `/deslop`, `control-cli`, and `control-ui` ship in the separate `cursor-team-kit` plugin, and `/loop` is a Cursor and Claude Code built-in — none of them are pstack skills. See [Install & harnesses](/en/docs/getting-started/install-and-harness/).
+</Callout>

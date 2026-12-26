@@ -1,0 +1,162 @@
+---
+title: Install & harnesses
+description: Generate install commands for your harness — Cursor, Claude Code, Codex, Antigravity, Hermes Agent, OpenCode, Pi, and other Agent Skills harnesses — plus the dependency table and Cursor-only skip rules.
+icon: Download
+updatedAt: "2026-12-26"
+readingTime: 9 min
+---
+
+<Callout type="info" title="Pick your harness, then copy the commands">
+pstack is a folder of plain Agent Skills (`skills/<name>/SKILL.md`) and doesn’t require Cursor. The generator below gives the exact commands, invoke syntax, and model settings path for your harness and install method.
+</Callout>
+
+<HarnessInstallGenerator lang="en" />
+
+## Install details per harness
+
+### Cursor (native home)
+
+Send this in a Cursor chat:
+
+```text
+/add-plugin pstack
+```
+
+Confirm the plugin is installed. Skills keep their plain names, such as `/poteto-mode` and `/setup-pstack`. You can also install with the skills CLI: `npx skills add backnotprop/pstack` lists all 60 skills to search and pick, then asks which agents to install into.
+
+Every Cursor-only feature is available: Automations, Bugbot, cloud agents, the built-in PR tool, `/loop`, and Custom Modes. `/setup-pstack` writes `~/.cursor/rules/pstack-models.mdc` with `alwaysApply: true`, loaded by new sessions.
+
+### Claude Code
+
+Run these in Claude Code:
+
+```text
+/plugin marketplace add cursor/plugins
+/plugin install pstack@cursor-plugins
+```
+
+Claude Code prefixes plugin commands and agents: `/poteto-mode` becomes `/pstack:poteto-mode`, and `poteto-agent` is `pstack:poteto-agent`. Auto-update is off for third-party marketplaces by default — open `/plugin` → marketplaces → `cursor-plugins` → enable auto-update, or update by hand:
+
+```bash
+claude plugin update pstack@cursor-plugins
+```
+
+`/pstack:setup-pstack` writes the model rule to `~/.claude/rules/pstack-models.md`, and Claude Code loads every file in `~/.claude/rules/` into each new session. Cursor-only features (Automations, Bugbot, cloud agents) are skipped with a one-line `Skipped in Claude Code: …` note. Full mapping: [docs/harness/claude-code.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/claude-code.md).
+
+You can also install standalone skills with the skills CLI (no `pstack:` prefix):
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+### Codex
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+Codex ignores `disable-model-invocation: true`, so the mirror ships `agents/openai.yaml` for each affected skill to tell Codex the same thing: these skills stay out of the startup prompt, and `$skill` (for example `$poteto-mode`) still runs them. Model settings go to `~/.agents/pstack-models.md`, which pstack skills read when picking a model.
+
+### Antigravity
+
+Plugin install (recommended; skills are written `/pstack:<name>`):
+
+```bash
+agy plugin install https://github.com/backnotprop/pstack
+```
+
+You can also place the repo in `.agents/plugins/` (workspace) or `~/.gemini/config/plugins/` (global); Antigravity reads the root `plugin.json` directly. The plugin registers bundled skills and the `comment-sicko` agent, and avoids collision with Antigravity’s built-in `/swarm`.
+
+Standalone skill install (skills are written `/<name>`):
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+On a standalone install, if Antigravity’s built-in `/swarm` takes precedence, read `<pstack>/skills/swarm/SKILL.md` directly, or use the plugin install to get `/pstack:swarm`.
+
+Antigravity maps models differently from other harnesses: `invoke_subagent` accepts only four tiers — `inherit`, `flash_lite`, `flash`, `pro` — so **never write Cursor slugs**. Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. Full mapping: [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md).
+
+### Hermes Agent
+
+Install one skill at a time (replace `<name>` with a skill name):
+
+```bash
+hermes skills install backnotprop/pstack/<name>
+```
+
+Or clone the repo and add its `skills/` folder to `skills.external_dirs` in `config.yaml`; Hermes loads every skill in place:
+
+```bash
+git clone https://github.com/backnotprop/pstack.git
+```
+
+Hermes has no slash commands for skills; say “use the **poteto-mode** skill”. It ignores `disable-model-invocation: true`, so install only the skills you want, turn the rest off with `hermes skills config`, and raise `skills.index_desc_limit` (default 60) if needed. One-shot runs cap children at 2 and concurrency at 3 by default, and there is no per-call model; without the `advanced-delegation` plugin every role runs on the parent model. Full mapping: [docs/harness/hermes.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/hermes.md).
+
+### OpenCode, Pi, and other agents
+
+```bash
+npx skills add backnotprop/pstack
+```
+
+- **OpenCode**: the subagent tool is `task` (`subagent_type: "general"`) and structured questions use `question`; transcripts live under `~/.local/share/opencode/storage/`.
+- **Pi**: installs to `.pi/skills/` or `~/.pi/agent/skills/`; transcripts live under `~/.pi/agent/sessions/`. Pi has no built-in `/loop`, so wait between checks with a timed shell command; with no subagent tool, do delegated steps yourself in order.
+- **Other harnesses**: any agent that supports the [agentskills.io](https://agentskills.io) Agent Skills format can install with the skills CLI. Where Cursor-only tool names appear, follow the Harness section of `poteto-mode`, or say the tool is missing and skip it.
+
+## Which skills to install together
+
+The source README lists which skills call others. 19 skills don’t call any other pstack skill and work alone:
+
+`unslop`, `bro`, `how`, `why`, `tdd`, `typescript-best-practices`, `arena`, `swarm`, `interrogate`, `reflect`, `show-me-your-work`, `figure-it-out`, `automate-me`, `correct`, `benchmark-checklist`, `in-your-own-words`, `sharpen`, `reframe`, `statechart`
+
+Skills that call others:
+
+| Skill | Also install |
+| --- | --- |
+| `teach` | `how`, `why` |
+| `technical-writing` | `unslop` |
+| `architect` | `arena` |
+| `blast-radius` | `arena`, `how`, `why`, `unslop` |
+| `create-verification-skill` | `maintain-verification-skill` |
+| `create-formal-verification-skill` | `maintain-formal-verification-skill`, `statechart` |
+| `no-prose` | `poteto-mode`, `principle-encode-lessons-in-structure` |
+| `ketchup` | `bro` |
+| `ketchup-video` | `ketchup`, `bro` |
+| `poteto-mode` | every `principle-*` and most other skills |
+| `poteto-help` | the skills you want help with |
+
+> If you’d rather not think about it, install everything: select all in `npx skills add backnotprop/pstack`.
+
+## Where the model settings file lives
+
+| Harness | Settings file | When it applies |
+| --- | --- | --- |
+| Cursor | `~/.cursor/rules/pstack-models.mdc` (frontmatter with `alwaysApply: true`) | Loaded by new sessions |
+| Claude Code | `~/.claude/rules/pstack-models.md` (no frontmatter) | Loaded by new sessions |
+| Codex / Pi / OpenCode / Antigravity / Hermes / others | `~/.agents/pstack-models.md` (no frontmatter) | Not auto-loaded; pstack skills read it when picking a model |
+
+In Claude Code, if `~/.claude/rules/pstack-models.md` is missing, skills fall back to `~/.agents/pstack-models.md` (where older versions wrote it). Model values differ per harness: Claude Code uses `<model> <effort>` such as `opus high`, Antigravity uses `inherit` / `flash_lite` / `flash` / `pro`, and other harnesses take whatever model names your subagent tool accepts. See [Models & budget](/en/docs/getting-started/setup-pstack/).
+
+## Check that it works
+
+1. Start a new chat (the model rule applies to new sessions).
+2. Type `/poteto-help how do i get started` (`/pstack:poteto-help` in Claude Code, `$poteto-help` in Codex). It only answers — it hands you a prompt to send and a link to the source.
+3. Run `/setup-pstack` to pick models and a budget, then start your first real task.
+
+<Callout type="warn" title="Installing changes nothing until you invoke a skill">
+Only `/setup-pstack` loads from your words. Other skills load when you type them or when `/poteto-mode` calls them at a step, and it doesn’t run every skill. Install without invoking, and pstack does nothing.
+</Callout>
+
+## Updating and removing
+
+- **Claude Code plugin**: update by hand with `claude plugin update pstack@cursor-plugins`, or enable auto-update for `cursor-plugins` in `/plugin` → marketplaces.
+- **skills CLI install**: rerun `npx skills add backnotprop/pstack` to update the skills you picked.
+- **Cursor plugin**: manage the pstack plugin from Cursor’s plugins / Customize panel.
+- **Removing**: remove the plugin or skills in your harness; the model rule file (`pstack-models.mdc` / `pstack-models.md`) can stay or be deleted by hand.
+
+## Sources
+
+- [pstack README · Install](https://github.com/backnotprop/pstack/blob/main/README.md)
+- [Guide 01 · Set up pstack](https://github.com/backnotprop/pstack/blob/main/docs/guide/01-setup.md)
+- [docs/harness/claude-code.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/claude-code.md) · [antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md) · [hermes.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/hermes.md)
+- [poteto-mode SKILL.md · Harness](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)

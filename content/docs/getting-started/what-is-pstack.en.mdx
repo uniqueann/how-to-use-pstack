@@ -1,0 +1,95 @@
+---
+title: What is pstack
+description: Where pstack comes from, what the 60 skills / 22 playbooks / 24 principles are, how it differs from a normal prompt, and what it does not include.
+icon: Sparkles
+updatedAt: "2026-12-26"
+readingTime: 7 min
+---
+
+<Callout type="info" title="Unofficial community guide">
+This site is not affiliated with the authors of [backnotprop/pstack](https://github.com/backnotprop/pstack) or Cursor. This page is compiled from the source README and guide chapter 1; source links are at the bottom.
+</Callout>
+
+## In one sentence
+
+pstack is the same engineering skill set Poteto uses daily at Cursor to ship high-quality code. It writes engineering discipline — understand first, design before code, build in small steps, prove with the real artifact, keep the lesson — as skills and playbooks an agent can execute.
+
+The source repo [backnotprop/pstack](https://github.com/backnotprop/pstack) is a standalone sync mirror of [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT), written by Poteto and kept in sync by backnotprop. It isn’t tied to Cursor: pstack is a folder of plain Agent Skills (`skills/<name>/SKILL.md`), and `npx skills add backnotprop/pstack` installs them into Claude Code, Codex, Pi, Cursor, OpenCode, Antigravity, Hermes Agent, and other Agent Skills harnesses.
+
+## What’s inside
+
+| Part | Count | What it is |
+| --- | --- | --- |
+| Entry & setup skills | 3 | `poteto-mode` (front door), `setup-pstack` (models & budget), `poteto-help` (which skill?) |
+| Functional skills | 33 | Grouped by situation: understand & explain, design & plan, build & clean, verify & review, reflect & improve |
+| Principle skills | 24 | One-rule skills (`principle-*`) that `poteto-mode` reads and cites in replies |
+| Playbooks | 22 | Step lists under `poteto-mode/playbooks/`; not standalone skills, no slash command |
+
+> 36 functional skills = 3 entry/setup + 33 situational skills; plus 24 principles, that makes **60 skill directories**.
+
+The 33 situational skills by family:
+
+- **Understand & explain (8)**: `how`, `why`, `teach`, `recall`, `in-your-own-words`, `ketchup`, `ketchup-video`, `bro`
+- **Design & plan (4)**: `architect`, `sharpen`, `reframe`, `figure-it-out`
+- **Build & clean (7)**: `tdd`, `typescript-best-practices`, `unslop`, `technical-writing`, `no-comments`, `no-prose`, `make-bot-ui`
+- **Verify & review (10)**: `arena`, `swarm`, `interrogate`, `blast-radius`, `create-verification-skill`, `maintain-verification-skill`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, `statechart`, `benchmark-checklist`
+- **Reflect & improve (4)**: `reflect`, `correct`, `automate-me`, `show-me-your-work`
+
+See the [full skills catalog](/en/docs/reference/skills-catalog/) for every skill and what it does.
+
+## How it works
+
+1. **You give a goal and a finish condition.** No skill list, no spec. Say what’s wrong or what you want, plus a check that can pass or fail.
+2. **`/poteto-mode` matches a playbook.** It picks one of 22 playbooks (Bug fix, Feature, Investigation, Refactoring, Perf issue, Babysit, Shipping, and more) and copies its steps into the todo list.
+3. **Skills are called as steps need them.** A Bug fix reproduces first, binary-searches the cause, calls `architect` when the fix crosses a function boundary, uses `tdd` for a failing test, then runs Opening a PR; review may call `interrogate` or `arena`.
+4. **Principles are cited in replies.** `poteto-mode` reads the index of 24 principles at the start of a task, and names each applied principle along with the decision it changed.
+5. **Subagents get models per role.** The rule written by `/setup-pstack` assigns a model and reasoning level to 9 roles (feature, bug fix, perf, hillclimb, judgment & prose, arena runners, cross-judge pool, swarm workers, interrogate reviewers).
+6. **It ends on the real artifact.** “It compiles” is not evidence: run the real flow, read the written value, inspect the diff or screenshot.
+
+## How it differs from a normal prompt
+
+| | A normal prompt | pstack |
+| --- | --- | --- |
+| Who holds the discipline | You: remember to repro first, read before editing, avoid over-building, verify | Playbooks and principles encode the discipline; every step follows them |
+| What you type | Often steps and tool names | Goal + finish condition + what you know + real constraints |
+| Multiple models | Usually one model end to end | Review panels, arenas, and adversarial review can bring in other vendors |
+| Verification | Often stops at “tests pass / it compiles” | Prove It Works requires the real artifact |
+| Learning | Stays in the chat log | `/reflect` edits skills; `/correct` turns repeated mistakes into repo checks |
+
+## What it is not
+
+- **Not a model**: pstack uses the models your harness already has; `/setup-pstack` only chooses which model each role runs on.
+- **No `/deslop`, `control-cli`, or `control-ui`**: those ship in the separate `cursor-team-kit` plugin. Without `/deslop`, `poteto-mode` tells you to reread the diff and strip slop yourself before commit.
+- **No `/loop`**: it’s a Cursor and Claude Code built-in (Antigravity uses `schedule`), not a pstack skill; the `autonomous-run` playbook uses it.
+- **No `/create-skill`**: Cursor built-in; elsewhere use Anthropic’s `skill-creator` or the [agentskills.io](https://agentskills.io) Agent Skills format.
+- **No `/orchestrate`**: if it shows up in your slash menu, another plugin provides it.
+- **No planning skill**: pstack believes the best spec is code. Cursor’s Plan Mode works alongside it; when you do want a written plan, say “turn this design into a plan” under `/poteto-mode` and it runs the Multi-phase plan playbook.
+- **Not an official product**: this site is an unofficial community guide; pstack itself is Poteto’s open-source project.
+
+## Supported harnesses
+
+| Harness | Install | Invoke as |
+| --- | --- | --- |
+| Cursor | `/add-plugin pstack` in chat, or the skills CLI | `/poteto-mode` |
+| Claude Code | plugin marketplace `cursor/plugins`, or the skills CLI | `/pstack:poteto-mode` |
+| Codex | skills CLI | `$poteto-mode` |
+| Antigravity | `agy plugin install ...`, or the skills CLI | `/pstack:poteto-mode` or `/poteto-mode` |
+| Hermes Agent | `hermes skills install ...`, or load a clone | say “use the **poteto-mode** skill” |
+| OpenCode / Pi / others | skills CLI | `/poteto-mode` or per harness rules |
+
+Exact commands, model settings paths, and which Cursor-only features get skipped: see [Install & harnesses](/en/docs/getting-started/install-and-harness/).
+
+## If you remember one thing
+
+```text
+/poteto-mode the export writes duplicate rows when a retry lands mid-run. repro first, then fix and verify.
+```
+
+“repro first” is a real constraint, not politeness, and a checkable finish condition is the routing signal. `/poteto-mode` matches the Bug fix playbook, copies its steps into the todo list, and calls the skills each step needs.
+
+## Sources
+
+- [pstack README](https://github.com/backnotprop/pstack/blob/main/README.md)
+- [Guide 01 · Set up pstack](https://github.com/backnotprop/pstack/blob/main/docs/guide/01-setup.md)
+- [poteto-mode SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [poteto-help SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/SKILL.md)

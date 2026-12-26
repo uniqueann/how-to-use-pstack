@@ -1,0 +1,122 @@
+---
+title: Models & budget (/setup-pstack)
+description: How /setup-pstack detects available models, asks for a reasoning budget, maps 9 roles, and writes the rule file — with the three budgets, Claude Code mapping, reruns, and legacy cleanup.
+icon: SlidersHorizontal
+updatedAt: "2026-12-26"
+readingTime: 10 min
+---
+
+<Callout type="info" title="Try the live preview first">
+Pick a budget (`large` / `medium` / `small`) and a target (Cursor / Claude Code / other harness). The simulator below generates the exact `pstack-models.md` (`.mdc` for Cursor) that setup-pstack’s mapping rules produce. It writes nothing to your disk; the real skill first detects the models your account can run and confirms each role with you.
+</Callout>
+
+<SetupBudgetSimulator lang="en" />
+
+## What /setup-pstack does
+
+`/setup-pstack` is the only pstack skill that loads from your words automatically. It does five things:
+
+1. **Detect available models**: enumerate the model slugs your subagent tool accepts in this session (Cursor `Task`, Claude Code `Agent`, OpenCode `task`, Codex `spawn_agent`, and so on), plus any harness command that lists models (`opencode models`, `pi --list-models`). If none can be detected, it asks you to paste the slugs you have. It **never writes a real slug it hasn’t confirmed**; `inherit-parent` and `auto` are always valid.
+2. **Load current state**: if the settings file exists, its `# budget` line and role values are the current choices; otherwise it starts from the skill defaults. It also cleans up retired roles and old defaults from earlier versions (see “Reruns and legacy rules”).
+3. **Ask for a budget, map, confirm**: a structured question asks you to pick one of three budgets, then it moves each role’s reasoning level accordingly and shows all 9 roles for you to accept or change.
+4. **Validate and write**: every real slug must be in your detected set and at `xhigh` or below. It overwrites the whole settings file for your harness (idempotent; reruns don’t stack).
+5. **Offer two verification skills**: if the project has no way to drive the real app, it offers once to generate a verification skill with `/create-verification-skill`; then it offers once to generate a formal verification skill with `/create-formal-verification-skill`.
+
+## The three budgets
+
+| Budget | Label | Meaning |
+| --- | --- | --- |
+| `large` | `large — xhigh reasoning` | The skill defaults: no role’s effort is lowered. Code, prose, and judgment run at `xhigh`; review panels and workers run at `high` |
+| `medium` | `medium — high reasoning` | Lowers every role’s target effort one step: `xhigh → high`, `high → medium` |
+| `small` | `small — medium reasoning` | Lowers every role’s target effort two steps: `xhigh → medium`, `high → low` |
+
+The effort ladder is `xhigh` > `high` > `medium` > `low`. No role runs above `xhigh`, and a target at `low` stays there. The budget only moves effort; it never changes the model family.
+
+## The 9 roles and their defaults
+
+The defaults are the `large` budget (Cursor slugs):
+
+| Role line | Default (large) | Where it’s used |
+| --- | --- | --- |
+| `feature, refactoring` | `claude-opus-5-5-xhigh-fast` | Delegated code-writing in Feature and Refactoring |
+| `bug-fix` | `claude-opus-5-5-xhigh-fast` | Implementation in Bug fix |
+| `perf-issue` | `claude-opus-5-5-xhigh-fast` | Implementation and measurement in Perf issue |
+| `hillclimb` | `claude-opus-5-5-xhigh-fast` | Each Hillclimb attempt |
+| `judgment and prose` | `claude-opus-5-5-xhigh-fast` | Replies, docs, PR descriptions |
+| `arena runners` | `claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh` | Parallel arena candidates; one subagent per entry |
+| `arena cross-judge pool` | `claude-opus-5-5-high-fast, gemini-4-neon-xhigh` | Arena’s cross-vendor judge pool; one judge runs, trying entries from a vendor other than the parent’s in order |
+| `swarm workers` | `claude-opus-5-5-high-fast` | Default for every `/swarm` worker, and the model verification runs on |
+| `interrogate reviewers` | `claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh` | Adversarial reviewers; one adversary per entry |
+
+Rules that are easy to miss:
+
+- **Opus 5.5 always ends in `-fast`**: every Opus 5.5 value ends with `-fast`.
+- **Fable 5.2 and Gemini 4 Neon have no `-fast`**: never write one.
+- **Gemini 4 Neon runs `low`–`xhigh`**, with no `max` or `fast`. A Gemini entry in a panel role takes its own target, `xhigh` moved by the budget: `large` keeps `gemini-4-neon-xhigh`, `medium` writes `gemini-4-neon-high`, `small` writes `gemini-4-neon-medium`.
+- **Each list entry spawns one subagent**: 3 entries in `arena runners` means 3 candidates; 3 entries in `interrogate reviewers` means 3 adversaries. Shorten the list to run fewer subagents.
+- **`arena cross-judge pool` runs one judge**: it tries entries in list order and uses the first from a vendor other than the parent’s. `inherit-parent` and `auto` never judge. Fable and the other Claude models count as one vendor.
+
+## Writing values in Claude Code and other harnesses
+
+Cursor slugs pack family, version, effort, and speed into one name. Other harnesses name models their own way, so map every default to what your subagent tool accepts:
+
+- **Keep the family and the effort**: `claude-opus-5-5-xhigh-fast` is `opus xhigh` in Claude Code, `claude-opus-5-5-high-fast` is `opus high`, and `claude-fable-5-2-high` is `fable high`.
+- **Drop what the tool can’t set**: Claude Code’s `Agent` tool takes only `opus` / `sonnet` / `haiku` / `fable` as `model`; there is no `-fast`.
+- **Use `inherit-parent` for a family the tool can’t run**: Claude Code can’t run `gemini-*`, so the third `arena runners` entry and the second `arena cross-judge pool` entry become `inherit-parent`.
+- **Write `<model> <effort>` as two fields**: the effort is the last token, so the budget step moves it. The Claude Code `large` file is:
+
+```text
+# pstack model configuration. One line per role. Delete a line to fall back to the skill default.
+# `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit the subagent `model` and spawn a general-purpose subagent). Alias entries in a panel list still count toward its fan-out.
+# A value `<model> <effort>`, such as `opus high`, is the subagent tool's model and effort. Pass both on every spawn.
+# defaults: 3
+# budget: large (xhigh)
+feature, refactoring: opus xhigh
+bug-fix: opus xhigh
+perf-issue: opus xhigh
+hillclimb: opus xhigh
+judgment and prose: opus xhigh
+arena runners: fable high, opus high, inherit-parent
+arena cross-judge pool: opus high, inherit-parent
+swarm workers: opus high
+interrogate reviewers: fable high, opus high, inherit-parent
+```
+
+- **Antigravity** accepts only four tiers — `inherit`, `flash_lite`, `flash`, `pro` — never Cursor slugs or `agy models` slugs. Leave roles as `inherit-parent` so subagents inherit the session model, or map roles to tiers.
+- **Hermes** has no per-call model; without the `advanced-delegation` plugin every role runs on the parent model, so write `inherit-parent` and say why in a comment.
+- **Other harnesses**: write the model names and effort your subagent tool accepts. If you don’t want to pin roles yet, writing `inherit-parent` on every line is a valid minimal setup (the cross-vendor judge won’t run).
+
+## What auto and inherit-parent mean
+
+`auto` and `inherit-parent` mean the same thing: **this role runs on the parent chat model** — omit the subagent’s `model` field and spawn a general-purpose subagent. They are not model slugs, they are always valid, and the budget doesn’t change them.
+
+- In a panel list, alias entries still count toward fan-out (for example `arena runners: fable high, opus high, inherit-parent` still spawns 3 subagents).
+- `inherit-parent` / `auto` entries in `arena cross-judge pool` never judge.
+- When the parent chat runs on Auto or a cheaper model, setting roles to `inherit-parent` saves tokens.
+
+## Reruns and legacy rules
+
+- Rerunning `/setup-pstack` **keeps any role you changed** (by family, list, or alias) and only updates the budget and untouched roles.
+- Retired role lines from older versions (such as `hardest tasks`, `architect runners`, `reflect tooling`, `why investigators`) are dropped and listed for you.
+- Old Gemini defaults in panel roles (`gemini-4-neon-high`, or a `gemini-4-*` entry other than `gemini-4-neon-*`) become `gemini-4-neon-xhigh` and are listed; a Gemini 4 Neon entry in any other role is your own choice and stays.
+- A file without `# defaults: 3` comes from an older setup and gets migrated first: a one-Fable + one-Opus + one-Gemini judge pool becomes the new list; `# budget: unlimited` becomes `large`; older `grok-*` defaults are replaced by the rules.
+- To restore a role’s skill default, delete its line. When a default changes later, a rule written earlier still pins the old default until you rerun `/setup-pstack`.
+
+## Four ways to spend fewer tokens
+
+- Rerun `/setup-pstack` with a smaller budget (`medium` / `small`) or cheaper models; a strong model in the main chat with cheaper, faster models in code roles is a good split.
+- Set roles to `auto` / `inherit-parent` so they follow the parent chat model.
+- Shorten panel lists: each entry runs one subagent.
+- Save `/poteto-mode` for work that needs rigor; a small, obvious edit doesn’t.
+
+## The two verification offers
+
+After writing the rule, `/setup-pstack` checks whether the project has a way to drive the real app (a `verify-*` skill or an existing harness). If not, it offers once to generate one with `/create-verification-skill`. Say yes if you’re new to pstack: an agent that can check its own work keeps going until the check passes; one that can’t hands every result back to you. Of everything in the guide, the verification skill pays off the most.
+
+Then it checks for a formal verification skill and offers once to generate one with `/create-formal-verification-skill`. Say yes when your code has concurrency, retries, a state machine, or a parser where a bug is costly and tests rarely reach the case that breaks; otherwise wait until that changes. See [Verify & review](/en/docs/skills/verify-and-review/).
+
+## Sources
+
+- [setup-pstack SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/setup-pstack/SKILL.md)
+- [Guide 01 · Set up pstack](https://github.com/backnotprop/pstack/blob/main/docs/guide/01-setup.md)
+- [docs/harness/claude-code.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/claude-code.md) · [antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md) · [hermes.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/hermes.md)

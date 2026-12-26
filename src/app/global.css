@@ -1,0 +1,381 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@theme inline {
+  --font-sans:
+    var(--font-geist-sans), 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --font-display:
+    var(--font-bricolage), var(--font-geist-sans), 'PingFang SC', 'Noto Sans SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+
+  --color-ps-paper: #f8f6f2;
+  --color-ps-ink: #1b1b1b;
+  --color-ps-blue: #2a58c0;
+  --color-ps-coral: #ec6a52;
+  --color-ps-yellow: #f4b63f;
+  --color-ps-purple: #7c5ce0;
+  --color-ps-green: #35a374;
+  --color-ps-pink: #ec6fa7;
+}
+
+:root {
+  --ps-paper: #f8f6f2;
+  --ps-ink: #1b1b1b;
+  --ps-blue: #2a58c0;
+  --ps-coral: #ec6a52;
+  --ps-yellow: #f4b63f;
+  --ps-purple: #7c5ce0;
+  --ps-green: #35a374;
+  --ps-pink: #ec6fa7;
+  --ps-card: #ffffff;
+  --ps-muted: #efeae1;
+  --ps-line: rgba(27, 27, 27, 0.12);
+
+  --color-fd-background: #f8f6f2;
+  --color-fd-foreground: #1b1b1b;
+  --color-fd-muted: #efeae1;
+  --color-fd-muted-foreground: #5c5852;
+  --color-fd-popover: #fffdfa;
+  --color-fd-popover-foreground: #1b1b1b;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #1b1b1b;
+  --color-fd-border: rgba(27, 27, 27, 0.12);
+  --color-fd-primary: #2a58c0;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #ece7dd;
+  --color-fd-secondary-foreground: #1b1b1b;
+  --color-fd-accent: rgba(42, 88, 192, 0.08);
+  --color-fd-accent-foreground: #2a58c0;
+  --color-fd-ring: #2a58c0;
+  --color-fd-info: #2a58c0;
+  --color-fd-success: #1f7a58;
+  --color-fd-warning: #9a6508;
+  --color-fd-error: #b9442d;
+}
+
+.dark {
+  --ps-paper: #161513;
+  --ps-ink: #f3efe7;
+  --ps-card: #1f1d1a;
+  --ps-muted: #26231f;
+  --ps-line: rgba(243, 239, 231, 0.14);
+
+  --color-fd-background: #161513;
+  --color-fd-foreground: #f3efe7;
+  --color-fd-muted: #23211d;
+  --color-fd-muted-foreground: #b7b1a5;
+  --color-fd-popover: #1d1b18;
+  --color-fd-popover-foreground: #f3efe7;
+  --color-fd-card: #1d1b18;
+  --color-fd-card-foreground: #f3efe7;
+  --color-fd-border: rgba(243, 239, 231, 0.13);
+  --color-fd-primary: #7a9bf5;
+  --color-fd-primary-foreground: #101010;
+  --color-fd-secondary: #2a2722;
+  --color-fd-secondary-foreground: #f3efe7;
+  --color-fd-accent: rgba(122, 155, 245, 0.12);
+  --color-fd-accent-foreground: #a9c0fb;
+  --color-fd-ring: #7a9bf5;
+  --color-fd-info: #7a9bf5;
+  --color-fd-success: #5bc495;
+  --color-fd-warning: #f6c862;
+  --color-fd-error: #ff9782;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+body {
+  background-color: var(--color-fd-background);
+  color: var(--color-fd-foreground);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--ps-yellow);
+  color: var(--ps-ink);
+}
+
+.dark ::selection {
+  background: var(--ps-purple);
+  color: #ffffff;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+/* 温暖的滚动条，和纸面基底一致 */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(27, 27, 27, 0.22);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(243, 239, 231, 0.22);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(42, 88, 192, 0.55);
+  background-clip: content-box;
+  border: 2px solid transparent;
+}
+
+/* ───────── 展示字体与标题节奏 ───────── */
+.ps-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.032em;
+  line-height: 1.04;
+}
+
+.ps-title {
+  font-family: var(--font-display);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.ps-balance {
+  text-wrap: balance;
+}
+
+/* ───────── 首页的纸面与色场 ───────── */
+.ps-paper-glow {
+  background-color: var(--ps-paper);
+  background-image:
+    radial-gradient(52% 46% at 88% 4%, rgba(244, 182, 63, 0.3), transparent 72%),
+    radial-gradient(46% 40% at 4% 18%, rgba(42, 88, 192, 0.11), transparent 72%),
+    radial-gradient(38% 34% at 62% 78%, rgba(236, 106, 82, 0.1), transparent 70%);
+}
+
+.dark .ps-paper-glow {
+  background-image:
+    radial-gradient(52% 46% at 88% 4%, rgba(244, 182, 63, 0.14), transparent 72%),
+    radial-gradient(46% 40% at 4% 18%, rgba(122, 155, 245, 0.15), transparent 72%),
+    radial-gradient(38% 34% at 62% 78%, rgba(236, 106, 82, 0.1), transparent 70%);
+}
+
+/* 手工拼贴卡：圆角、纸边、柔和落影。没有硬偏移阴影 */
+.ps-card {
+  position: relative;
+  background-color: var(--ps-card);
+  border: 1px solid var(--ps-line);
+  border-radius: 1rem;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.65) inset,
+    0 14px 34px -26px rgba(27, 27, 27, 0.42);
+}
+
+.dark .ps-card {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 16px 38px -26px rgba(0, 0, 0, 0.7);
+}
+
+.ps-lift {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease;
+}
+
+.ps-lift:hover {
+  transform: translateY(-3px);
+  border-color: rgba(42, 88, 192, 0.36);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.65) inset,
+    0 24px 42px -28px rgba(27, 27, 27, 0.5);
+}
+
+/* 手工缝线虚线边：拼贴卡片上的针脚感 */
+.ps-stitch {
+  outline: 1.5px dashed rgba(27, 27, 27, 0.32);
+  outline-offset: -7px;
+}
+
+.dark .ps-stitch {
+  outline-color: rgba(243, 239, 231, 0.3);
+}
+
+/* 彩色贴片：只用于色块与印章 */
+.ps-patch {
+  border-radius: 999px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35) inset,
+    0 8px 20px -14px rgba(27, 27, 27, 0.55);
+}
+
+.ps-cta {
+  background-color: var(--ps-ink);
+  color: var(--ps-paper);
+}
+
+.dark .ps-cta {
+  background-color: #f3efe7;
+  color: #1b1b1b;
+}
+
+.ps-cta:hover {
+  background-color: #2a58c0;
+  color: #ffffff;
+}
+
+.dark .ps-cta:hover {
+  background-color: #7a9bf5;
+  color: #101010;
+}
+
+/* 贴纸式小印章 */
+.ps-seal {
+  filter: drop-shadow(0 10px 18px rgba(27, 27, 27, 0.18));
+}
+
+/* 手绘重点下划线（只作装饰，文字仍靠字重与尺寸强调） */
+.ps-underline {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.ps-underline::after {
+  content: '';
+  position: absolute;
+  left: -0.04em;
+  right: -0.04em;
+  bottom: 0.02em;
+  height: 0.16em;
+  border-radius: 999px;
+  background: var(--ps-yellow);
+  z-index: -1;
+  transform: rotate(-1.2deg);
+}
+
+.dark .ps-underline::after {
+  background: var(--ps-purple);
+}
+
+/* 按钮按压反馈 */
+.ps-press {
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ps-press:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+/* 首页分段淡入：内容默认可见，动画只作增强 */
+@keyframes ps-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ps-rise {
+  animation: ps-rise 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ps-wiggle {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.ps-wiggle-hover:hover {
+  animation: ps-wiggle 700ms ease-in-out;
+}
+
+/* 滚动字幕带 */
+@keyframes ps-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ps-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ps-marquee 36s linear infinite;
+}
+
+.ps-marquee:hover .ps-marquee-track {
+  animation-play-state: paused;
+}
+
+/* 文档正文里的长表格与代码不撑破布局 */
+.prose table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───────── Fumadocs Callout：去掉左侧色条，改为整圈描边 + 淡色底 ───────── */
+div[style*='--callout-color'] {
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding-inline-start: 0.875rem;
+  background-color: color-mix(in srgb, var(--callout-color) 7%, var(--ps-card));
+  border-color: color-mix(in srgb, var(--callout-color) 30%, transparent);
+}
+
+div[style*='--callout-color'] > div[role='none'] {
+  display: none;
+}
+
+div[style*='--callout-color'] > svg {
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+}

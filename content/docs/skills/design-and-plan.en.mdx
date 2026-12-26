@@ -1,0 +1,223 @@
+---
+title: "Design & plan: settle the shape before code"
+description: "Settle the shape before writing code: /architect and /arena fix types and boundaries, /swarm fans out coverage, /interrogate attacks the result; prototype first, write the README first, plan after the design settles, and use /sharpen, /reframe, and /figure-it-out to deepen the task, name it, and design an auditable workflow."
+icon: PenTool
+updatedAt: "2026-12-26"
+readingTime: 11 min
+---
+
+<Callout type="info" title="In one sentence">
+Design accidents come from two common mistakes: taking the agent’s first design, and polishing a plan that no code has tested. The tools on this page settle the shape first, answer open questions with prototypes, make the doc the target, and write the plan last.
+</Callout>
+
+One attempt at a hard design locks in the first shape the model thought of. `/architect` settles types and boundaries before implementation; `/arena` runs several candidates on the same brief and grafts in the best parts; `/interrogate` has other models try to break the result; when the job is coverage rather than design synthesis, `/swarm` fans out slices or races and aggregates one report.
+
+pstack has no planning skill, on purpose: the best spec is code. So you plan through code — prototypes answer the open questions, a README or tutorial sets the target, and the written plan comes last. When you do want a plan, wait until the design settles, then say “turn this design into a plan” under `/poteto-mode` and it runs the Multi-phase plan playbook (see [Multi-phase plans](/en/docs/practice/multi-phase-plan/)).
+
+<SkillDetailList lang="en" ids={["architect","sharpen","reframe","figure-it-out"]} />
+
+## Settle the shape before code with /architect
+
+**When to use it**: you’re about to write code that crosses a function boundary, or a change moves ownership. Use `/architect` first to settle types, signatures, and module boundaries. `/poteto-mode` triggers it on its own for boundary-crossing work; you name it directly mainly when you want more or less scrutiny than the default.
+
+**How to ask**:
+
+```text
+/architect design the import pipeline before writing any code. i care most about how callers use it.
+```
+
+```text
+/architect design webhook rate limiting before writing any code. show me the design first, then write the code.
+```
+
+**What you get**: it traces every system the change touches first, then sketches two different shapes (types, signatures, module boundaries) and picks the one where each piece of state has one owner, each task has one way to do it, and callers need to know least. For a large or contested design, it runs `/arena` instead of sketching alone. The design isn’t sacred once code starts: if the same workaround keeps coming back, `/architect` redesigns instead of patching around it.
+
+**Watch out**: don’t take the first design you see, and don’t polish a workaround; let `architect` redraw the shape.
+
+## Run several attempts with /arena, then graft the best parts
+
+`/arena` is the general tool underneath: `/architect` runs it for a large or contested design, and standalone decisions where independent attempts help, like naming, formats, or an algorithm, are `/arena` directly. For coverage or parallel checks, use `/swarm`, not `/arena`.
+
+**What you get**: N subagents attempt the same design or code brief in parallel, each writing to its own worktree or output directory. A read-only judge from a different model vendor scores every candidate against a rubric; when no model from another vendor can run, the coordinator skips the judge and picks the base itself. The coordinator reads each candidate end to end, picks a base, grafts in the strongest parts of the losers, and verifies the result. The panel comes from your `/setup-pstack` configuration ([Models & budget](/en/docs/getting-started/setup-pstack/)) and can be adjusted per task. If the candidates wildly diverge, the brief was under-specified: reframe and re-run rather than averaging the divergence.
+
+**How to ask**:
+
+```text
+/arena take my prompt to the arena verbatim. i want to compare their proposals with yours.
+```
+
+```text
+/arena this, 5 candidates. the cache key format is expensive to change later.
+```
+
+**Watch out**: ask for more candidates when the decision matters, fewer when it doesn’t. The full flow, judge, and grafting details are in [Verify & review](/en/docs/skills/verify-and-review/).
+
+## Cover slices and races with /swarm
+
+**When to use it**: a coverage matrix, a set of parallel checks, gauntlet lanes, exploration partitions, or a race with declared arms — when parallelism buys coverage or lets independent checks race. `/arena` gives every worker the same design or code brief and picks a base to graft; `/swarm` partitions slices or runs a race with a selection rule declared up front and aggregates one report, without the base-selection and grafting ceremony.
+
+**How to ask**:
+
+```text
+/swarm check every package under packages/ against its check.sh. one worker per package. one report.
+```
+
+**What you get**: N workers each own an independent slice with its own scope and check, and report `PASS`, `ISSUES`, or `BLOCKED`. The parent waits for every worker and returns one compact report with a result table, issue one-liners, gaps or dropouts, and the race rule when used. Worker reports must carry evidence; a result that doesn’t record the SHAs or measurement method its brief names is dropped and the worker is respawned once. After a second miss it’s recorded as a gap, and a gap doesn’t count as a pass. See [Verify & review](/en/docs/skills/verify-and-review/).
+
+## Try to break it with /interrogate
+
+**When to use it**: you have a finished change you aren’t sure about. A small, finished change needs `/interrogate` alone; a contested design that’s expensive to reverse gets `/architect`, then `/interrogate` before shipping.
+
+**How to ask**:
+
+```text
+/interrogate the whole branch, but skeptically. no nitpicks unless it's an actual bug or regression.
+```
+
+**What you get**: the change and its intent go to adversaries on the configured models, and each tries to break it with a run against the real code. A finding survives only when rerunning proves a failure that breaks the intent. The report lists every verified finding with the adversaries that found it, then what each adversary dropped and why; it applies no fixes. Read the Dropped list too — you can override the verdict.
+
+**Watch out**: don’t spend adversaries on an abstract plan. A plan with no code behind it gives them little to break. Let prototypes settle the questions, then review what got built. Full details are in [Verify & review](/en/docs/skills/verify-and-review/).
+
+## Prototype instead of debating
+
+Never take the first design. Ask for a few and pick from evidence you can see:
+
+```text
+/poteto-mode prototype a few options for the new dropdown menu. take screenshots or videos for me to compare.
+```
+
+The [Prototype playbook](/en/docs/reference/playbook-cheatsheet/#prototype) builds throwaway sketches in a scratch directory, puts the variants behind one switcher, drives each one, and captures screenshots or timings. It also works for behavior and algorithms, not just UI. Prototypes are planning with code: they let the agent answer its own open questions by running something instead of asking you, and they leave room for an option you wouldn’t have thought of.
+
+The same idea scales up to a real design: pair `/architect` with prototypes and keep a review gate:
+
+```text
+/poteto-mode we need rate limiting for external webhooks. /architect it first, and answer open questions with prototypes. let me review before proceeding.
+```
+
+**Watch out**: prototypes are throwaway and stay out of production source; don’t send adversaries at an abstract plan — let prototypes settle the questions first.
+
+## Write the README or tutorial first for shared code
+
+For a package or API that other code will use, start with the doc a user would read:
+
+```text
+/poteto-mode write a tutorial for how i would use the new config package first. then /teach me why it beats the current one.
+```
+
+Writing the tutorial first forces the caller’s view: you describe the API to a hypothetical user and work back to the implementation. The doc also becomes a concrete target the agent checks its own work against. When the doc itself matters, name `/technical-writing` so a tutorial stays a tutorial instead of drifting into reference and explanation at once.
+
+## Plan after the design settles: Multi-phase plan
+
+pstack has no planning skill, on purpose. When you do want a written plan once the design is settled, ask for it ([Multi-phase plans](/en/docs/practice/multi-phase-plan/)):
+
+```text
+/poteto-mode turn this design into a plan. small verifiable PRs, each with its own verification steps.
+```
+
+The Multi-phase plan playbook settles any remaining open questions by prototype, then writes one section per PR. It opens with what changes, the PR ids in landing order, and the dependency graph: which PRs are independent and branch from trunk, which wait for which, and the files each may touch. Each section lists what it depends on, the files it edits, the one change it builds, the result you see, and its verification. A passing test suite alone doesn’t count as that proof. The plan is the deliverable; the playbook doesn’t implement it, and execution starts only when you say go.
+
+For a migration, state the bar in the prompt:
+
+```text
+/poteto-mode plan the migration of our ui library to the new styling system. small verifiable PRs, each with visual regression checks. the result must match the original exactly, bugs included.
+```
+
+“bugs included” keeps the migration from quietly fixing things on the way, which would make the old and new output impossible to compare. For a project that spans many days, you can commit the plan to the repo for a while so other agents see the work in progress; delete it when the work lands.
+
+**Watch out**: write the plan only after the design settles, and don’t polish a plan that no code has tested.
+
+## Make the prompt deeper with /sharpen
+
+**When to use it**: you’re unsure whether a prompt is aimed right, and you want it deepened before you send it: deeper, not bigger.
+
+**How to ask**:
+
+```text
+/sharpen write the onboarding doc for the new billing service.
+```
+
+**What you get**: before rewriting, it does four things:
+
+1. Says what a top professional in the field would do here that you didn’t ask for.
+2. Names the rawest material they would start from instead of what has already been digested for you.
+3. Names the specific methods and tools they would use.
+4. Says what, other than you or the agent, would show the result is right.
+
+Then it rewrites your prompt to ask for exactly that: the rewrite asks the agent to prototype any choice an experiment can settle and recommend an option based on what it observed, and leaves product or preference choices that no experiment can settle for you to make. It doesn’t do the task. Read the rewrite, then send it, for example with `/poteto-mode`.
+
+## Find the expert words with /reframe
+
+**When to use it**: you can’t name what you’re building, so you can’t ask an agent for it clearly. It starts from your own files, code, and description, not from a summary.
+
+**How to ask**:
+
+```text
+/reframe the settings page saves some fields right away and others only on submit, and people lose edits.
+```
+
+**What you get**:
+
+- If your description could name more than one problem, it first lists the two or three problems it could be, each with the one term that names it and the sign that tells it apart from the others; then it teaches the words for the most likely one and says why it picked it.
+- 8 to 12 terms ranked by how much each would change what gets built. Each comes with the word and its meaning in one plain sentence, the part of your description it names, one real project, paper, or system that uses it that way (with a link, every link opened and confirmed), and what it lets you ask an agent for.
+- 2 or 3 neighboring fields that solved the same shape of problem under other names: what carries over, where the analogy breaks, and which terms come back.
+- What you didn’t mention but should care about, then your description rewritten with the new words.
+
+Send the rewrite, or run `/sharpen` on it.
+
+### /sharpen vs /reframe
+
+| | `/sharpen` | `/reframe` |
+| --- | --- | --- |
+| Starts from | A prompt you already wrote | Your description, files, and code |
+| What it hands back | Your prompt rewritten after deepening the task | 8–12 expert terms ranked by impact, plus your description rewritten with them |
+| Core move | Make the task deeper, not bigger | Teach you the expert words and replace your wording |
+| Does the task? | No | No |
+
+## Design an auditable playbook with /figure-it-out
+
+**When to use it**: the task matches no narrower playbook — a large migration, an ambitious multi-part change, or work a human reviews after stepping away. It fits large, cross-cutting, unattended runs.
+
+**How to ask**:
+
+```text
+/figure-it-out migrate every package to the new store. own it until each one is converted and merged. i'll check in twice a day.
+```
+
+**What you get**: before any code, the deliverable is the workflow itself — phases that scale rigor to the task, run the scientific method, and leave a decision trail a human can audit after stepping away:
+
+- **Frame**: the definition of done as a falsifiable predicate; scope quantified in rough units and effort; a rigor level biased high (one-way doors and high blast radius get more, reversible low-stakes steps get less; rigor is gates and artifacts, not “try harder”). Present the framing and tradeoffs first; a multi-hour run earns one checkpoint.
+- **Design the workflow**: decompose into atomic, independently landable units, riskiest-unknown first; the verification harness comes before the work, with the baseline captured from the pre-change state so the check reads as “old value vs new value.” Run `/architect` only for one-way-door decisions. Parallelize only across seams, with each worker in its own worktree or branch; the written phase list is what the human reviews.
+- **Run the loop**: each unit is an experiment — state the hypothesis, make the smallest change, measure against the predicate on the real artifact, keep it if it advanced, revert it if it didn’t. Verdicts are `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE`; inconclusive is not a pass, and a negative isn’t hidden.
+- **Keep the audit trail**: log decisions through `/show-me-your-work`, usually committing the trail so a reviewer can read it in the PR.
+- **Verify and hand back**: check the whole against the original predicate on the real product, not just the harness; encode any recurring correction as a gate, lint, check, or script.
+
+**Watch out**: a second `/arena` over a settled design is over-engineering. The full overnight contract is in [Overnight runs](/en/docs/practice/overnight/).
+
+## How much design work does a task deserve?
+
+Not every change needs all of this; most changes need none of it. A rough ladder:
+
+| What the task looks like | What to use | Why |
+| --- | --- | --- |
+| A small, finished change you’re unsure about | `/interrogate` alone | One run by adversaries; keep only findings a rerun proves |
+| A change that crosses function boundaries or moves ownership | `/architect` | Brings `/arena` with it when the design is large or contested |
+| A standalone decision where independent attempts help (naming, formats, an algorithm) | `/arena` directly | Parallel candidates, then graft the best parts |
+| A coverage matrix, set of parallel checks, or race with declared arms | `/swarm` | Slices or races aggregated into one report |
+| An open question you could answer by running something (layout, timing, approach) | A prototype, not a debate | The Prototype playbook |
+| A contested design that’s expensive to reverse | `/architect`, then `/interrogate` before shipping | Settle the shape, then try to break it |
+| Work that spans several PRs | A plan, written after the design settles | The Multi-phase plan playbook; it doesn’t implement |
+
+`/poteto-mode` already applies this ladder: boundary-crossing work triggers `/architect` on its own, so you reach for these directly mainly when you want more or less scrutiny than the default. Note: don’t paste a hand-written list like `/architect then /arena then /interrogate` into your prompt; the playbook already sequences the steps, and a hand-written order usually reorders or drops steps. Name a skill only when you want to override a specific default.
+
+## Sources
+
+- [Guide 04 · Design before you write code](https://github.com/backnotprop/pstack/blob/main/docs/guide/04-design.md)
+- [architect SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/architect/SKILL.md)
+- [arena SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/arena/SKILL.md)
+- [swarm SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/swarm/SKILL.md)
+- [interrogate SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/interrogate/SKILL.md)
+- [sharpen SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/sharpen/SKILL.md)
+- [reframe SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/reframe/SKILL.md)
+- [figure-it-out SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/figure-it-out/SKILL.md)
+- [prototype playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/prototype.md)
+- [multi-phase-plan playbook](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/multi-phase-plan.md)

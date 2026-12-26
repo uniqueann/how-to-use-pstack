@@ -1,0 +1,256 @@
+---
+title: "Verify & Review: prove it works, then ship it"
+description: Finish conditions and matching checks, /blast-radius, the seven /benchmark-checklist questions, generating and maintaining app verification and formal verification skills, /statechart, and how /arena, /swarm, and /interrogate differ.
+icon: ShieldCheck
+updatedAt: "2026-12-26"
+readingTime: 16 min
+---
+
+<Callout type="info" title="“It compiles” is not evidence">
+“It compiles” is not evidence. Verification is the slowest step in most agent work because it’s the step that usually waits on a human. Make the agent able to do it and you stop being the bottleneck; skip it and running more agents only gets you more unchecked work to review. This page is compiled from guide chapter 6; source links are at the bottom.
+</Callout>
+
+## The ten skills on this page
+
+<SkillDetailList lang="en" ids={["arena","swarm","interrogate","blast-radius","create-verification-skill","maintain-verification-skill","create-formal-verification-skill","maintain-formal-verification-skill","statechart","benchmark-checklist"]} />
+
+## Put the finish condition in the first prompt
+
+Put what “done” means in the first prompt, in whatever words fit:
+
+```text
+/poteto-mode add json output to this command. text output stays byte-identical, the json parses, both run against the sample project. show me the evidence.
+```
+
+Now the agent has three checks it can run, not a mood to satisfy. The reply should carry the exact commands and outputs. If a check could not run, a good reply says “inconclusive.” **A confident reply without evidence is a warning sign.**
+
+Match the check to the change:
+
+| Change type | What to check |
+| --- | --- |
+| CLI | Run the real command |
+| UI | Walk the changed flow in the running app; when it must match pixel for pixel, the [Visual parity](/en/docs/reference/playbook-cheatsheet/#visual-parity) playbook diffs screenshots against a frozen baseline |
+| Parser or migration | Replay a saved input |
+| Performance | Compare before and after profiles |
+| Storage | Read back the written value |
+
+Ask for proof as an artifact you can inspect yourself: the failing test and then the passing one, a before-and-after video, the trace, the screenshot. If the fix already merged, ask for the same check again on main. An artifact beats a plausible explanation, because you can challenge it without replaying the whole run.
+
+## What a small diff could break (`/blast-radius`)
+
+```text
+/blast-radius what could changing this export signature break?
+```
+
+Use it for a small diff you don’t fully trust: it finds what the change could break elsewhere, beyond the diff. It is a companion to `how` and `why`: `how` tells you what the code does, `why` tells you why it’s shaped that way, and `blast-radius` tells you what it breaks somewhere else.
+
+- **Listing callers is not the job.** The agent can grep those in a second; the job is the breakage grep won’t show.
+- **Don’t trust your own writeup.** A blast-radius writeup reads as convincing whether or not it’s true. Find the one or two facts the conclusion depends on and prove them by running code. The certainty ladder: you said so (worthless on its own) → you pointed at a `file:line` → you showed the bad case can’t happen by walking the failure → **you ran it** (a script or test that calls the real code and fails loud if you’re wrong) → you reproduced it in the running app. Step 4 is usually one small script that imports the same library the app ships and calls the exact function you’re worried about.
+- **Look where grep stops.** Read the source of the library you call, its pinned version, and any local patch. Work out when things run (microtasks, unmount and teardown). Follow what a symbol search misses: the JSON an API returns, a database column, a wire format, another language reading the same bytes, a feature flag, code three hops downstream.
+- **Be honest about each risk.** Give it how it breaks, the `file:line`, how likely and how bad, and how to check it; list the ones you checked and cleared separately. A search that finds nothing is still an answer; never make up a caller or an API.
+- **Run a big or wide change as an arena.** Ask more than one model the same question and merge the answers; different models catch different real bugs.
+
+Hand back: what changed (including the part that isn’t obvious), the one fact it’s safe because of (say which ladder step you reached and show the proof; write unproven if you couldn’t prove it), the risks, what you cleared, and the cheapest test or repro before merging. Write it through `unslop`, cite real code, and strip anything private before it goes public. It requires `arena`, `how`, `why`, and `unslop`, so install them together.
+
+## The seven questions before you report a number (`/benchmark-checklist`)
+
+```text
+/benchmark-checklist vet this 40% speedup before it goes in the pr
+```
+
+A before-and-after number is the easiest evidence to get wrong by accident: a warm cache, a debug build on one side, or work that never ran inside the timed region can each produce a convincing speedup. Before you report or act on a number, answer seven questions with evidence from a run:
+
+1. What limits it, and why isn’t it double? (Name the limiter. Profile in a separate run you don’t report; look at CPU per process, a runtime profiler, I/O wait, and syscall counts. Watch the load generator too: if it saturates first, you measured the load generator.)
+2. Was every side run tuned the way production runs? (Release builds, production flags and env, batching and transaction settings, connection pools, caches as warm or cold as production sees them, the same versions and data. If one side runs on defaults, you compared configurations, not implementations.)
+3. Does the result break a physical limit, like disk bandwidth or core count? (Do the arithmetic: bytes per second against disk and network bandwidth, operations per second times cost per operation against your cores. Removing a piece that takes 10% of the run can make the run at most about 11% faster. A result past a limit measured something other than the work: a cache, a no-op, or a bug.)
+4. Did anything error or return wrong output? (Count failures and non-success responses and check that outputs are correct, not just present. Rejections are often fast, and timeouts and retries are slow.)
+5. Does it reproduce over alternating runs, with a median and a range? (Run each side at least 5 times, alternating A, B, A, B, so warmup, lazy initialization, caches, and drift favor neither side; report the median and range. A gap smaller than the run-to-run variation is no measurable difference.)
+6. Does it matter end to end, on the path a user waits on? (Next to any micro result, measure the end-to-end path with realistic data sizes and concurrency and report the micro result as a share of the whole. A helper that takes 1% of a request can make the request at most 1% faster, however fast the helper gets.)
+7. Did the work actually happen inside the timed region? (The request reached the server, the rows were written, the bytes were read, the code used the result. Generators nobody iterates, promises nobody awaits, and lazy work the JIT can discard all produce numbers for work that never happened.)
+
+**The verdict** is one of four: faster, slower, no measurable difference, or inconclusive, with the run count, range, and limiter. It says inconclusive when it can’t name the limiter, when a side ran untuned, or when it couldn’t check questions 4 and 7. It is the working form of the Explain the Number principle. For a quick ballpark the user asked for, one run is enough, but still check questions 4 and 7 and say that it is one run; **a choice between options is never a ballpark**. `/poteto-mode` already runs the checklist inside Perf issue and Hillclimb; type it yourself when you measured something outside them, or when someone else’s number looks too good.
+
+## Generate a skill that drives your app like a user (`/create-verification-skill`)
+
+```text
+/create-verification-skill
+```
+
+Every serious project needs a scripted way to drive the real app and prove behavior: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill at `.cursor/skills/verify-<app>/` (other harnesses use their project skill folder, such as `.claude/skills/`, `.pi/skills/`, or `.agents/skills/`).
+
+**It interviews the repository, not you.** It answers from the code: what a user actually touches (surface), how the app launches locally (run), what can drive it programmatically (drive: an existing harness first, otherwise browser and CDP, tmux/PTY, or plain HTTP), what evidence can be captured (observe: screenshots, terminal transcripts, response bodies, logs, exit codes, database state), and whether two instances can run side by side (isolate). It asks you only what the code can’t answer. If the checkout doesn’t build or start as-is, fix that first (or report it precisely) before generating; a skill written against a broken base teaches wrong steps.
+
+The generated `SKILL.md` has these sections, each grounded in what the interview found and with no placeholders left:
+
+- **Launch:** the exact command that starts the app for verification and how to tell it’s ready (a log line, a prompt). It must reach a usable state from an empty data directory, including migrations and seed data; a database health check can pass while its init scripts are still running. Include teardown. A short-lived CLI or TUI has no server to keep alive: launch means build the binary or install deps once, then start each drive in its own isolated PTY or tmux session.
+- **Doctor:** one read-only check that answers “is this instance worth driving?”: process up, right version/build, port owned by us, auth valid.
+- **Drive:** the harness recipe with real selectors and commands from this repo, preferring stable handles (ARIA labels, data attributes, prompt strings, route paths) over coordinates and tab order.
+- **Evidence:** what to capture and where it goes, plus the proof standards: exercise the real user path (not internal setters or test-only endpoints); capture the action and the resulting state, not just the final screen; verify side effects (files written, rows inserted, messages sent) alongside what’s visible; use mocks only where a production boundary already isolates the external system; when using a dry-run or test mode, verify what it actually skips by observing, not by trusting its name.
+- **Cleanup:** never kill by process name; kill what you started. Cleanup removes instances and scratch state and **never the evidence**, which survives teardown at a location the skill names.
+- **Helpers:** any script the skill ships is executable and its invocation is shown in the skill body.
+
+**Seed the feature map:** `features/README.md` plus one file per user-facing feature (aim for the top 3–5 to start), each with the same four H2s: `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, and `Gotchas`. Each file answers, from the user’s point of view, what the feature is, how to reach it, how to drive it with the harness, and what observable end state proves it works. If the seed data lacks a precondition a journey needs, the journey reports a failure and the reason goes in that feature’s `Gotchas`; never weaken the journey to make it pass.
+
+**Prove it once before handing it over:** run the generated skill’s own instructions end to end: launch, doctor, drive **one** mapped feature, capture evidence, clean up, then confirm the evidence still exists at the named location. Fix what fails, and run cleanup after every failed iteration too so broken attempts don’t strand processes and ports. A generated skill that was never executed is a draft, not a deliverable. If you proved it in a stand-in (a container in place of a fresh VM, a local stack in place of a remote one), list every setup step the stand-in did that the target won’t; those steps stay unverified until a run on the real target covers them.
+
+Once it works, “verify it in the app” is a step any agent can execute in this repo with no setup conversation:
+
+```text
+/poteto-mode build the bulk-archive action. use /verify-<app> to verify your changes and show me a video and screenshots as proof.
+```
+
+```text
+/poteto-mode repro this with /verify-<app>. if it repros on main, fix it and show me a video as proof.
+```
+
+Treat the verification skill as infrastructure, not a one-off: commit it so every person and every agent on the team drives the app the same way. Then build the lever: when agents keep writing throwaway scripts to click through the app, ask for a small control CLI the skill calls instead. A CLI agents use well has a few composable commands that each do real work; a `--dry-run` option on anything destructive; subcommands that reveal features gradually; error messages that say what to do instead; rich `--help` text; and machine-readable output such as JSON. Make the dev setup repeatable too: seeded data, test users, and one command that brings the environment up the same way every time. Once the verify skill works, a `/swarm` can split a full pass by feature-map entry and aggregate the results.
+
+## Keep the verification skill honest (`/maintain-verification-skill`)
+
+```text
+/maintain-verification-skill
+```
+
+Apps change and feature maps go out of date. Run this at least once a day, ideally from a scheduled automation so nobody has to remember. It audits the generated skill and map: index hygiene → **source wave** (one read-only subagent per feature file, launched concurrently; each explains the feature from source, flags likely doc drift with citations, and returns one concise live-verification recipe; children never drive the app and never edit files) → reconcile → **live pass** (required even when the source looks clean: the coordinator owns all driving, exercises every feature at least once, and holds three invariants: doctor before the first drive and after any failed drive; evidence captured so far survives every cleanup, checked at its named location; nothing a drive started outlives that drive) → triage → ship or stop.
+
+It ends in exactly one of three outcomes:
+
+- **clean:** every feature got source and live coverage, and nothing is worth shipping; no branch, no PR.
+- **changed:** one PR of proven corrections, confined to the verification skill’s own directory (its `SKILL.md`, `features/`, and any harness scripts it owns).
+- **blocked:** coverage could not finish or a proven fix could not ship safely; it names exactly what blocked it.
+
+**It never edits product code.** When the app no longer does what the map describes, that is either doc drift (fix the map) or a product regression (report it; never paper over it with a doc edit). A regression caught in the live pass is reported as a regression. Keep concise run notes in a scratch location; don’t commit them.
+
+## Formally verify a property tests rarely reach (`/create-formal-verification-skill`)
+
+```text
+/create-formal-verification-skill the job lease and retry logic. a job must never run twice at once.
+```
+
+A test checks the cases someone thought to write; formal verification checks every case in a stated scope: every order of steps in a model, every input up to a bound, or every input. It picks from the code the promise whose break harms users and whose breaking case tests rarely reach (the strongest such target in the repo, not the easiest to verify; name an area or a bug to start there).
+
+**The question picks the tool**, and the skill tells you which it chose and why:
+
+- Whether events can happen in a bad order → a model checker over a small model of the design; TLA+ is the default for that in any language.
+- Whether the code behaves for every input (memory safety, overflow, a data-structure invariant) → a verifier that runs on the code.
+- If no verifier runs on your language → say so, and test the real code with generated inputs, not a hand-written model of the function.
+- A property that must hold at every size, where a bound is not enough → may need a proof (such as Lean 4).
+
+**What makes it trustworthy:** true to the code (every part of the model or proof points to code a reviewer can open; one indivisible step in the code is one step in the verification; names come from this repo); **able to fail** (show each property failing on a broken variant, such as a removed check or a reordered step, because a check you’ve never seen fail proves nothing); **findings stay findings** (when the current code breaks the property, report the counterexample as a short sequence of steps in the code’s terms, don’t weaken the property or model until it passes, and don’t change product code unless you ask); honest about scope (what is verified, under which bounds and assumptions, and what is left out; a pass covers the model or the bound, not the whole system); readable without the tool (the property and the harm in one plain sentence each, the counterexample in the code’s words); cheap to rerun (one command, a reproducible tool version, a run short enough the next agent will use it); kept in step with the code (record which files and functions each check covers and the commit where it last matched the code).
+
+Before handing it over, the generator follows the generated skill once on a **scratch change that breaks the property in the real code**; the check must catch it. Then drop the scratch change and confirm the check is back where it started (passing, or failing only on the findings you will report). If the skill misses the break or a step doesn’t run, fix the skill or the verification, not the scratch change. The generated project skill lets the next agent tell whether a change touches verified code, run the check with one command, tell a real bug from a modeling error, and update the verification when a change is intended; for a TLA+ model it refers to `/statechart` by name (copy no commands or paths from it). The handoff says what was verified, which tool was used and why, the bounds, what the check found, how to run it, and what it does not cover, and points at `/maintain-formal-verification-skill`.
+
+## When the code changes, bring formal verification back in line (`/maintain-formal-verification-skill`)
+
+```text
+/maintain-formal-verification-skill
+```
+
+A formal check proves a property of what it describes. When the code changes and the verification does not, the check can keep passing while it describes code that no longer exists. **That pass is the dangerous case, because it looks like a proof.** This skill handles the changes that skipped the verification skill: merges, edits made without it, and drift that builds up across commits.
+
+Each check gets one outcome (it can be both updated and bug):
+
+- **in sync:** no change since the last sync alters what the check describes, and the check passes.
+- **updated:** the code changed, the verification now describes the new code, and the check passes.
+- **bug:** the verification describes the current code, and the code breaks the property. This is a finding about the code, not drift.
+- **blocked:** the check could not be brought back in line or could not run; say exactly why.
+
+It edits only the verification (models, harnesses, property files, the verify skill) and **never edits product code during a run** unless the user asks; when a property fails on the current code, it does not weaken the property or model to make it pass.
+
+The pass: find the checks → run each as-is first (a pass tells you the old description still holds, not that the code is correct; a failure can be drift or a bug) → read every change to covered code (diff covered files from the sync commit to the current commit and read commit messages; also catch renamed, split, or moved code, and new code that touches the guarded state) → classify each change (no effect; the verification no longer describes the code; the promise changed on purpose, citing the doc comment, tests, changelog, or commit message; the promise may be broken) → update from the code, not from the result (write the update before rerunning and don’t shape it by what makes the check pass; change a property only for a promise that changed on purpose, recording the old wording, new wording, and evidence; keep bounds unless the change makes them wrong) → rerun and judge (pass: break the new code the way the property guards against and confirm the check still catches it, then drop the break; fail: replay the counterexample against the real code step by step. A step that cannot happen means the verification is wrong: fix it and say what was wrong. Every step can happen means a bug: name the introducing commit and tell the counterexample and harm in the code’s terms) → update the verify skill (covered code, commands, bounds, assumptions, sync commit set to the commit you checked; don’t move the sync commit for a blocked check) → follow the skill once to confirm its steps still run.
+
+The report says outright which failures were drift in the verification and which were bugs in the code; for a check that passed before you updated it and fails after, the old pass was on a stale description. Put verification updates in a change of their own, separate from any product fix.
+
+## Show the behavior as a statechart (`/statechart`)
+
+```text
+/statechart what the user sees when they edit a note offline
+```
+
+A counterexample in model terms convinces you, but the PM or designer who owns the behavior needs to see it in their terms.
+
+- **TLA+ models:** check with TLC and draw a Mermaid statechart of what the user sees, generated from the TLA+ model so the picture and the checked model can’t drift apart. The reader’s rules (“you never see Synced while you’re offline”) become invariants. The chart marks each state that breaks a rule, and the report gives the shortest path to it in the reader’s words. Before handoff, the agent reproduces each bug path in the real code so a modeling error doesn’t reach the reader as a bug. Above 500 states the command draws only bug paths; aim for 20 arrows or fewer.
+- **Lean 4 proofs:** produce a plain-English lemma dependency flowchart and proof tree, flagging unproven gaps (`sorry`), failing steps, native code such as `native_decide`, and custom axioms. Exit `0` means a closed proof using at most `propext`, `Classical.choice`, and `Quot.sound`; `1` means an audit finding; `2` means invalid arguments, a soundness violation, an unsupported Lean pin, and so on.
+
+It calls no other pstack skill, so it can be installed alone. The handoff gives each chart, its Mermaid text, and the command to regenerate the files into a new `--out` folder.
+
+## Parallel candidates, graft the best (`/arena`)
+
+```text
+/arena take my prompt to the arena verbatim. i want to compare their proposals with yours.
+```
+
+When one attempt at a non-trivial artifact would lock in the wrong shape, `/arena` runs N parallel candidates on **the same design or code brief**, each in its own worktree (or `/tmp/arena-<slug>/candidate-<n>/`). Every candidate gets the same prompt (the prompt is the contract) and the rubric (3–6 concrete gradeable criteria, shown only to the picker). Runners come from the `arena runners` line in the settings file; the cross-judge comes from `arena cross-judge pool` and is **never from the parent’s vendor** (Fable counts as Claude). The coordinator reads every candidate end to end, scores criterion by criterion, picks the base a future maintainer can extend most easily without breaking invariants, grafts in the 1–2 strongest ideas from the losers by hand, and verifies. If the candidates converge on one shape, ship the consensus shape; if they wildly diverge, the brief was under-specified, so reframe and rerun rather than average. The output is one synthesized artifact plus a synthesis note (the base and why, the judge’s verdict or that it was skipped, each graft’s source, what was rejected and why, and the verification result). Use it for a second opinion on a contested design or a big, wide change.
+
+## Fan out slices or declared races, return one report (`/swarm`)
+
+```text
+/swarm check every package under packages/ against its check.sh. one worker per package. one report.
+```
+
+`/swarm` fans out N parallel workers across **independent slices, coverage matrices, gauntlet lanes, or declared race arms**. Each worker gets a standalone brief: goal, scope, exact slice or race arm, how to verify, and what to report. Reports use `PASS`, `ISSUES`, or `BLOCKED` with evidence; a worker that can prove a defect lists every issue it can prove, not only the first. Declare the shape up front: partition into slices, race N workers on identical briefs, or mix both; a race or mixed shape must declare `first pass`, `rank all`, or `best-of` before spawning. A measurement brief names the method (sample count, what one sample is, order), and the worker records both the SHAs and the method in its result; a brief verifying commits names the exact SHAs. The parent reads the terminal results, drops a result that does not record the SHAs and method it was asked for and respawns that worker once, and records a gap after a second miss. **A gap does not count as a pass.** Coverage needs every required slice; a race applies its declared selection rule. The parent returns one consolidated report (result table, issue one-liners, gaps or dropouts, the race rule), not raw worker dumps.
+
+## Adversarial multi-model review, keep only provable findings (`/interrogate`)
+
+```text
+/interrogate the whole branch, but skeptically. don't change anything yet. no nitpicks unless it's an actual bug or regression in behavior.
+```
+
+The scope is what the user names; otherwise it is the branch diff from its merge base with the base branch through the working tree. It restates intent with `in-your-own-words` from your message, the commits, and the PR description, and asks when intent is unclear. Then it has several model adversaries each try to **break** the change: each works in its own worktree with the uncommitted changes copied in, and gets the brief “prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior; for a design or plan, run a prototype or probe the current tree; keep repros in your own worktree; report each finding with a title, the exact command, the output it printed, and the output the intent requires; leave out anything you did not run, including style, naming, structure, and risks that need a future change to matter; no findings is a valid result.”
+
+The coordinator **reruns each finding’s command**: a finding survives only when the output shows the failure and the failure breaks the intent; the rest are dropped and findings that share a root cause are merged. It skips the arena judge and pick phases, because adversaries find different failures, so the verdict keeps every verified finding rather than one adversary’s list. The output has three parts: the restated intent; the verified findings (command, output, how it breaks the intent, and which adversaries found it; say “no verified findings” when none survive); and for each adversary, the count of dropped findings and why. **It applies no fixes.**
+
+## Comparison: /arena vs /swarm vs /interrogate
+
+| Dimension | `/arena` | `/swarm` | `/interrogate` |
+| --- | --- | --- | --- |
+| What it does | Parallel candidates on one design or code brief; pick a base and graft the best parts | Parallel coverage, slices, gauntlet lanes, or declared races | Adversarial review of a diff or design to find real, reproducible bugs or regressions |
+| Parallel unit | N candidates doing the same task, each in its own worktree or directory | N workers each owning an independent slice or race arm | N adversaries each trying to break the same change and rerunning their own repros |
+| How it coordinates | A cross-vendor judge scores against a rubric; the coordinator reads all candidates, scores criterion by criterion, picks a base, and grafts by hand | The parent collects results and applies the declared rule; a gap is not a pass | The coordinator reruns every finding’s command and keeps only those that reproduce and break the intent |
+| Output | One synthesized artifact plus a note (base, grafts, rejected parts) | One report: result table, issue one-liners, gaps, race rule | A report: intent, verified findings with command and finder, dropped count and reason per adversary |
+| Does it change code? | Yes, the synthesized artifact | Depends on the task: checks or implements slices; it does not produce a unified artifact for the parent | No; report only, applies no changes |
+| Remember | Repeats one brief, picks a base, grafts | Partitions or races, aggregates one report | Skeptical is not nitpicky; only rerun-proven findings count |
+
+## Comparison: verification skills vs formal verification skills
+
+| Dimension | Verification skill (`verify-<app>`) | Formal verification skill |
+| --- | --- | --- |
+| What it proves | The user paths you drive in the real app | Every case in a stated scope: every step ordering in a model, every input up to a bound, or every input |
+| Typical target | Web UI, CLI/TUI, desktop app, API, mobile app, library | Concurrency, retries, state machines, parsers, unsafe code, where tests rarely reach |
+| Tools | Existing harness first; otherwise browser and CDP, tmux/PTY, plain HTTP | Model checker (TLA+ by default), a verifier running on the code, a proof (Lean 4); the question picks the tool |
+| Generated and maintained by | `/create-verification-skill`, `/maintain-verification-skill` | `/create-formal-verification-skill`, `/maintain-formal-verification-skill` |
+| Artifact | `<skills>/verify-<app>/` (Launch, Doctor, Drive, Evidence, Cleanup, Helpers) plus a `features/` map | A project-local skill plus the model, verifier, or proof, with a coverage record and sync commit |
+| How the check is shown to fail | Run the generated skill end to end once: launch, doctor, drive one feature, capture evidence, clean up, confirm evidence survived | Show the property failing on a broken variant; after maintenance, show the updated check can still fail |
+| Maintenance outcomes | clean, changed, blocked | in sync, updated, bug, blocked |
+| Does it touch product code? | Maintenance edits only the verification skill directory; a live regression is reported | No by default; the property or model is never weakened to pass, and verification updates stay separate from product fixes |
+| When it runs | Before shipping a feature; maintenance at least daily or on a schedule | When a change touches concurrency, retries, state machines, parsers, and similar high-risk paths; after merges and refactors |
+
+## Opening a PR, babysitting, and landing the stack
+
+These are `/poteto-mode` playbooks, not standalone skills; they have no slash command of their own. Say the trigger phrase inside `/poteto-mode` (full steps in the [Playbook cheatsheet](/en/docs/reference/playbook-cheatsheet/)).
+
+- **[Opening a PR](/en/docs/reference/playbook-cheatsheet/#opening-a-pr):** `/poteto-mode open the pr. small ordered commits, evidence in the description.` It works from a worktree, rebases the work into small landable commits, cleans the diff, and writes a one-minute briefing as the body (under 40 lines, with `## Why`, `## What changed`, `## Scope`, `## Tradeoffs`, `## Blast Radius`, and `## Verification` in order, dropping empty ones), then opens the PR ready. Stacked follow-ups beat a growing branch.
+- **[Babysit](/en/docs/reference/playbook-cheatsheet/#babysit):** `/poteto-mode babysit this pr. get it green.` It watches the PR with a bundled watcher on GitHub or the Origin CLI and clears blockers in order: conflicts → review threads → CI. It **never rebases or force-pushes**; a conflict or stale base comes back to you with the branch that needs the rebase. Comment triage is skeptical: humans and bots file real catches and noise in the same list, so a real finding gets a fix and noise gets dismissed with the disproof posted on the thread. It stops at merge-ready and **never merges**, even when everything is green. For status only, ask smaller: `/poteto-mode check on pr 123. anything outstanding?`
+- **[Shipping](/en/docs/reference/playbook-cheatsheet/#shipping):** `/poteto-mode land the stack.` Green is not the same as safe. It verifies each PR independently before arming anything: one fresh agent per PR proves the behavior live, and the agent that judges a change is never the one that wrote it. Then it lands only the **contiguous verified run** from the bottom, one PR at a time through GitHub by default (Origin when its CLI is available), and reports the first PR that breaks the chain. A verified PR sitting above an unverified one waits, because merging it would pull the gap in underneath.
+
+## Pitfalls and notes
+
+- **A confident reply without evidence is a warning sign.** If a check couldn’t run, a good reply says inconclusive; don’t take “it compiles” or “unit tests pass” as proof a bug is gone.
+- **Don’t accept every review comment.** `/interrogate` keeps only findings a rerun proves and lists what it dropped and why; you can override it either way.
+- **Don’t use `/arena` for coverage.** `/arena` repeats one brief, picks a base, and grafts the best parts; `/swarm` partitions slices or declared race arms and aggregates one report.
+- **Don’t loop before you trust the loop.** A loop that can’t verify its own work only makes unchecked work faster; get the verification skill working first.
+- **Don’t trust an unvetted number.** A warm cache or a skipped code path can fake a speedup; run `/benchmark-checklist` before the number goes anywhere.
+
+## Sources
+
+- [Guide 06 · Verify the result and open a PR](https://github.com/backnotprop/pstack/blob/main/docs/guide/06-verify-and-ship.md)
+- [arena SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/arena/SKILL.md)
+- [swarm SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/swarm/SKILL.md)
+- [interrogate SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/interrogate/SKILL.md)
+- [blast-radius SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/blast-radius/SKILL.md)
+- [create-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/create-verification-skill/SKILL.md)
+- [maintain-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/maintain-verification-skill/SKILL.md)
+- [create-formal-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/create-formal-verification-skill/SKILL.md)
+- [maintain-formal-verification-skill SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/maintain-formal-verification-skill/SKILL.md)
+- [statechart SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/statechart/SKILL.md)
+- [benchmark-checklist SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/benchmark-checklist/SKILL.md)

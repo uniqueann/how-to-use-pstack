@@ -1,0 +1,254 @@
+---
+title: 实现与清理：构建、测试先行与提交前清理
+description: 四类构建 playbook 的 prompt 写法、Hillclimb 与两类取证、/tdd、TypeScript 规则，以及提交前 /unslop、/no-comments、/no-prose、/technical-writing 的清理分工。
+icon: Hammer
+updatedAt: "2026-12-26"
+readingTime: 12 分钟
+---
+
+<Callout type="info" title="先看结论">
+所有构建 playbook 共用一条纪律：**说你观察到的现象，让 playbook 去要证据**。你不需要在 prompt 里列步骤；Bug fix 会先复现、Feature 会先定形状、Refactoring 会先钉住行为、Perf issue 会先测基线。本页整理自官方指南第 5 章，原文链接见页尾。
+</Callout>
+
+## 本页的七个技能
+
+<SkillDetailList lang="zh" ids={["tdd","typescript-best-practices","unslop","technical-writing","no-comments","no-prose","make-bot-ui"]} />
+
+## 四类构建任务，各写一句「观察到的」
+
+在 `/poteto-mode` 里描述任务，它会匹配到对应的 playbook（完整步骤见 [Playbook 速查](/zh/docs/reference/playbook-cheatsheet/)）。prompt 不必长，但要说清你观察到了什么、什么不能变、拿什么当完成标准。
+
+### 缺陷：先说症状，要求先复现
+
+```text
+/poteto-mode 这条命令在重试后写出两条记录。先复现，再修复并验证。
+```
+
+- 匹配 [Bug fix](/zh/docs/reference/playbook-cheatsheet/#bug-fix)：复现 → 二分定位根因 → 计划修复（跨函数边界先跑 `/architect`）→ 在同一表面验证 → 把失败复现排在修复之前 → 走 Opening a PR。
+- 英文原文：`/poteto-mode this command emits two records after a retry. repro first, then fix and verify.`
+- 注意：单元测试只证明分支行为，不证明 bug 不存在；「inconclusive」或换了表面都不算通过。
+
+### 新行为：说清什么不能变
+
+```text
+/poteto-mode 加一个 --json 标志。文本输出保持逐字节一致。两种形式都验证。
+```
+
+- 匹配 [Feature](/zh/docs/reference/playbook-cheatsheet/#feature)：追踪子系统 → `/architect` 定形状 → 写下吞吐检查点（阻塞步骤、独立工作流、共享可变状态、最小安全拆分）→ 按范围委派实现 → 在匹配表面验证 → 叠成小而有序的提交。
+- 英文原文：`/poteto-mode add a --json flag. text output stays byte-identical. verify both forms.`
+
+### 重构：动结构之前先钉住行为
+
+```text
+/poteto-mode 把解析挪进一个模块，零行为变化。先记录当前输出，改完证明它没变。
+```
+
+- 匹配 [Refactoring](/zh/docs/reference/playbook-cheatsheet/#refactoring)：先写 characterization test、快照或等价性夹具把当前行为钉住；类型检查和 lint 不算钉住；再命名目标形状、先减后加、小步移动、在真实产物上证明等价。
+- 英文原文：`/poteto-mode move parsing into one module, zero behavior change. record the current output first and prove it's unchanged after.`
+- 注意：清理途中发现缺功能或真 bug，拆出去，先交付结构改动；大型或跨切面的结构工作归 `/figure-it-out`。
+
+### 性能：给测量值，不给印象
+
+```text
+/poteto-mode 启动在这个夹具上要 1.8s。追踪它，修掉测量到的原因，给我看前后对比。
+```
+
+- 匹配 [Perf issue](/zh/docs/reference/playbook-cheatsheet/#perf-issue)：采集基线 trace → 用 `/benchmark-checklist` 体检基线及之后的每个数字 → 按口诀顺序尝试（不做它、别做第二次、少做、晚点做、趁人不注意做、并发做、更便宜地做）→ 对比前后 artifacts。
+- 英文原文：`/poteto-mode startup takes 1.8s on this fixture. trace it, fix the measured cause, show me before and after.`
+- 注意：`/benchmark-checklist` 会在 Perf issue 与 Hillclimb 内部自动跑；基线没体检过，不要按它做计划。
+
+| 任务 | prompt 里必须写 | playbook 自动补上的步骤 |
+| --- | --- | --- |
+| Bug fix | 症状 + 「先复现」 | 二分定位、同面验证、失败复现先于修复 |
+| Feature | 新行为 + 什么不能变 | 先定数据形状、吞吐检查点、小提交 |
+| Refactoring | 「零行为变化」+ 怎么证明 | 先钉行为契约、先减后加、等价验证 |
+| Perf issue | 测量值 + 前后对比 | 基线 trace、口诀顺序、数字体检 |
+
+## 持续爬坡：Hillclimb
+
+当一个**数字**要持续改进到目标时，用 [Hillclimb](/zh/docs/reference/playbook-cheatsheet/#hillclimb) playbook，而不是一次性的 Perf issue。它要求你给出指标、目标和尝试次数下限（防止一次侥幸成功就提前收工），例如「比基线好至少 50% 且至少 10 轮尝试」。
+
+```text
+/poteto-mode 把导出 p50 优化到比基线快至少 50%，至少跑 10 轮尝试。冻结测量夹具，一轮一个假设，输的完整回滚。
+```
+
+它的纪律可以概括为：**一次改动、一次测量、保留或回滚**。先证明测量夹具的灵敏度再冻结，冻结前用 `/benchmark-checklist` 体检夹具；每轮把假设、改动、前后数字、回归门禁和结论写进决策日志（由 `/show-me-your-work` 维护）；只接受越过噪声且回归门禁仍绿的改动，其余完整回滚；被接受的改动一次一个提交。
+
+## 只看原因：Runtime 与 Trace 取证
+
+有时你只想要原因，不想立刻修。两个取证 playbook 都交付带源码位置的诊断，不在没被要求时动手修：
+
+- [Runtime forensics](/zh/docs/reference/playbook-cheatsheet/#runtime-forensics)：症状是活的（泄漏、空转 CPU、视觉故障）。在匹配表面抓实时信号（CPU profile、堆快照、CDP trace），大 artifact 交给子代理解析，再用插桩在运行中的进程上证明机制，最后映射回源码行。
+- [Trace forensics](/zh/docs/reference/playbook-cheatsheet/#trace-forensics)：你手里已有 cpuprofile、trace、heapsnapshot 或 spindump。把固定 artifact 变成可查询的形状（例如导入 sqlite），定位最热的栈帧或泄漏对象的 retainer 链，再映射回源码；没有符号映射的栈帧不算诊断。
+
+```text
+/poteto-mode 这是慢启动的 cpuprofile。告诉我时间花在哪、对应哪些源码行。先别修。
+```
+
+原因确认后，交给 Bug fix 或 Perf issue 接手。
+
+## 先写失败的测试，再修好它（`/tdd`）
+
+`/tdd` 只在两种情况下使用：你明确要 TDD、失败测试或回归测试；或者这个 bug 有一条**便宜、本地**的测试路径。有上下文时，两个词就够：
+
+```text
+/tdd implement
+```
+
+流程是：理解 bug → 选最窄的可执行检查 → 写下因**正确原因**失败的最小测试（测试意图行为，不复刻当前实现）→ 修复前先跑，确认失败原因正确 → 做最小的生产改动 → 重跑通过。
+
+什么时候不用它：
+
+- 测试需要大量夹具搭建、脆弱的 mock、慢的端到端设施、只在生产存在的状态，或复现步骤模糊；
+- 新测试主要在测 mock、编码了当前实现细节、依赖时序或无关全局状态，或者验证完就该删掉。
+
+技能会直接说不用，并改用最接近的可执行检查：定向脚本、手动复现命令、浏览器自动化、快照对比、日志断言、聚焦的集成检查。**宁可没有新测试，也不要坏测试**；真实命令比勉强凑出的测试更有说服力。收尾时它报告证据：失败测试与失败输出、通过后的运行，以及为什么没能展示「修复前失败」。
+
+## 按名字加载 TypeScript 规则（`/typescript-best-practices`）
+
+`typescript-best-practices` 不会自动加载。任务碰到 `.ts` 或 `.tsx` 文件时，点名它：
+
+```text
+/typescript-best-practices 审一下这次的类型改动
+```
+
+它先把「类型系统纪律」原则落成具体规则。常用的几条：
+
+| 规则 | 要点 |
+| --- | --- |
+| 可辨识联合 | 用 `kind` 字面量建模变体，别用可选字段袋子 |
+| 品牌类型 | 用 `& { readonly __brand: "X" }` 区分语义原语；品牌只能来自校验过的类型守卫，不能来自 `as` |
+| 构造式建模 | 让非法值造不出来：`[T, ...T[]]` 表示非空，`start` 加 `duration` 表示区间 |
+| `unknown` 优先于 `any` | 外部数据进来是 `unknown` |
+| Schema 优先 | 手写逐字段守卫之前，先用仓库的运行时 schema 库并从 schema `infer` 类型 |
+| 穷尽变体 | 在 default 分支写 `const _exhaustive: never = x;`，新增变体时让编译器报错 |
+| 边界校验 | 在数据进入系统的地方解析成有名字的领域类型，内部相信类型 |
+| 真实测试 | 能跑的就别 mock；UI 在运行中的构建里验证 |
+
+完整规则表（含 `satisfies`、收窄层次、对象参数、结构化遥测等）在源 `SKILL.md` 里。
+
+## 提交前清理：谁清什么
+
+清理不是一个人的活。官方指南把分工说得很清楚：`/deslop` 清代码里的 slop，`/unslop` 清文字里的 AI 腔，`/no-comments` 把注释交给没写过它们的审查者；`/no-prose` 审计给 agent 看的 markdown，`/technical-writing` 给文档、PR 描述与提交信息定标准。
+
+**清理分工**
+
+| 技能 | 清理对象 | 来源 | 一句话职责 |
+| --- | --- | --- | --- |
+| `/deslop` | diff 里的代码 | `cursor-team-kit`（不在 pstack 内） | 提交前清掉叙述性注释、没有依据的防御性守卫、死兼容路径与无关改动 |
+| `/unslop` | 任何写作：PR 描述、提交信息、文档、回复 | pstack | 扫描并重写 AI 腔模式，保留原意、匹配语气 |
+| `/no-comments` | 注释 | pstack | 派只读审查者 Comment Sicko 用新鲜眼睛过一遍注释，修掉接受的标记 |
+| `/no-prose` | 给 agent 看的非结构化文字 | pstack | 能编码成代码、类型、lint、测试的规则就编码，剩下的按盲测消融删减 |
+| `/technical-writing` | 文档、RFC、README、PR 描述、提交信息 | pstack | 先定文档模式，再逐句按 Google 开发者风格、STE 与 Global English 收紧 |
+
+<Callout type="warn" title="坑：/deslop 不属于 pstack">
+`/deslop` 随 `cursor-team-kit` 插件提供。没有它时，在 prompt 里用大白话要同样的结果：「移除叙述性注释、没有依据的守卫、死兼容路径和无关改动」。Opening a PR playbook 会在每次提交前跑 `/deslop`；`poteto-mode` 则把 `/unslop` 用到 PR 描述与提交正文上。
+</Callout>
+
+## 去掉 AI 腔（`/unslop`）
+
+`/unslop` 接受一个目标，外加你自己的附加规则：
+
+```text
+/unslop readme 的改动，不要 emdash
+```
+
+英文原文：`/unslop the readme changes, no emdashes`。它读得懂很短的提示，比如 `unslop that, tighten it`。它会扫描一批模式再重写，例如：
+
+- 不增加事实的 -ing 尾句；模糊归因（「专家认为」），要么点名来源要么删掉；
+- AI 高频词（additionally、crucial、delve、enhance、foster、landscape、pivotal、showcase、testament、underscore、vibrant）；
+- 「不是 X，而是 Y」句式、强行三连、每样东西多个名字、装饰性 emoji、聊天机器人客套；
+- 破折号与用括号代替破折号；句首加粗标签复述本行内容；标题用句首大写（sentence case）；
+- 空话填充、超过一个的模糊限定词、抽象隐喻名词（substrate、wedge、nexus、paradigm 等）。
+
+规则编号是稳定 id，供其他技能引用；改写时保留原意与目标语气。
+
+## 用没写过它的眼睛审注释（`/no-comments`）
+
+注释需要单独一遍，而且不该由写它们的 agent 来做：作者会像维护自己一样维护自己的注释。评审前交给新鲜眼睛：
+
+```text
+/no-comments the diff
+```
+
+`/no-comments` 启动只读审查者 Comment Sicko，它只保留很短的清单：
+
+- 法律或许可证头；
+- 定义公共 API 契约的文档注释；
+- 外部依赖、平台、厂商或协议强迫的非显然行为（我们无法重塑的外部规则；自家代码里的「惊喜」不算，会被标成 `MUST KILL`，要求用改名、抽取、类型或重构让行为自明）；
+- `// prettier-ignore`；lint 抑制只在规则本身有毛病、过于学究或纯风格时保留；
+- 解释代码无法表达之约束的 issue 或 RFC 链接。
+
+其余全部删除。对于声称约束的注释（`do not remove`、`do not change wording` 之类），技能会提出把声明编码成类型、运行时检查、测试或 CI lint；批准后先编码再删注释，不批准则删注释并把约束留作开放项。它会修掉接受的标记，从根因修，不加症状守卫。
+
+源仓库镜像（backnotprop/pstack）带来一处社区修正：当一条注释声称的是外部规则（依赖、平台、协议）而技能无法核实时，它会保留该注释、原样标注 `REVIEW` 与所声称的规则，而不是删掉；被拒绝的审查也不会让整次运行停下。
+
+## 审计给 agent 看的文字（`/no-prose`）
+
+```text
+/no-prose
+```
+
+`/no-prose` 审计给 agent 看的非结构化 markdown：`AGENTS.md`、`CLAUDE.md`、规则目录（如 `.cursor/rules/**`、`.claude/rules/**`）、技能目录（如 `.cursor/skills/**`、`.claude/skills/**`、`.agents/skills/**`）以及架构或规格文档。四步：
+
+1. **清点并分类**：逐条判断每个声明属于「复述代码或类型」「可机械执行」还是「无法编码的判断」；多文件审计记录改前改后的字节数。
+2. **先强制执行，再删死文字**：复述代码、类型、package script 或已被 linter、编译器强制的声明直接删；其余可执行声明变成类型、带替换提示的 lint 或测试，并验证新检查会在真实违规上失败，然后删掉被替代的文字，绝不留重复叙述。运维、运行时与安全规则在没有真实可执行代码且通过验证前不得删除。
+3. **对幸存文字做盲测消融**：按 Eval playbook 的设盲规则，从仓库挑 1–2 个真实任务，预先登记删减线，每种条件跑 3 个隔离重复：A 全量指令与技能、B 仅领域指令、C 仅最小根指令（零技能、零额外文档）；检查原始 transcript 里真正打开过的文件，防泄漏。
+4. **按规则删减并编码失败**：报告 A、B、C 记分卡与中位数，删掉所有没过预设线的文档、规则或技能，不找理由挽留；重复出现的失败模式改成测试、类型或 lint，而不是再加一段文字。
+
+它是「把教训编码进结构」原则的工作形式；单独安装时需要连同 `/poteto-mode` 与该原则技能一起装。
+
+## 按标准写文档（`/technical-writing`）
+
+```text
+/technical-writing review the readme changes
+```
+
+`/technical-writing` 的目标是**疲惫的工程师第一遍就能读懂**的文字。它先定文档模式（Diátaxis）：
+
+| 模式 | 回答什么 |
+| --- | --- |
+| 教程 Tutorial | 边做边学：说清读者会做出什么，每一步都有可见结果 |
+| how-to 指南 | 达成目标的步骤：假设读者有能力，只写动作，允许分叉 |
+| 参考 Reference | 查阅用的事实：只描述，干燥、完整、确定，镜像被描述对象的结构 |
+| 解释 Explanation | 理解与为什么：一个有限主题，讲背景、决策、历史与取舍，只有这里允许观点 |
+
+然后逐句收紧：对读者说「你」、用现在时、说清谁做什么、指令写成命令、条件放在指令前；一句一个想法（指令约 20 词、其他句子约 25 词以上就拆）；不让「it」「this」「which」指代含糊；一个东西全篇只用一个名字；不用斜杠和 `(s)`。PR 描述与提交信息同样适用（Diátaxis 之外的所有层）：PR 正文是一分钟简报，不要把 swarm 日志、SHA 列表或指标表贴进去，链接它们即可。它会要求对每份文档套用 `/unslop`，所以一起安装。
+
+## 情境型技能：做一个能唤醒 Bot 的界面（`/make-bot-ui`）
+
+这是给 Grok Bot 用户的情境型技能：搭一个自定义页面（页面、看板、按钮），按钮通过 webhook routine 唤醒 Grok Bot。例如让人滑过审阅队列，每次滑动让 Bot 处理那一条：
+
+```text
+/make-bot-ui 做一个审阅队列页面，每次滑动按钮让 Bot 处理这一条
+```
+
+关键约束：
+
+- **sender key 只留在本机服务端**：不进浏览器、不进聊天，也不写进技能。页面上的按钮 POST 到本机服务器，再由本机服务器 POST 到 webhook；服务端绑 `0.0.0.0:<port>` 而不是 `127.0.0.1`，否则 Tailscale 对端连不上。
+- **URL 与 key 的拿法不同**：webhook URL 可以让用户贴进聊天；sender key 必须走 `secret-request` 卡片，用户提交后 agent 也看不到明文，只从凭据文件读出并写入服务端配置，不打印、不记录。
+- **routine 把 POST body 当不可信数据**：prompt 里点名 UI 发送的 JSON 字段，匹配动作；没东西可报就保持安静。
+- **上线前自检**：用无关 payload 探测一次，返回 HTTP 200 再告诉用户页面可用。POST 超时 8 秒、一次尝试不重试；webhook 不传媒体字节，可失败的 POST 追加到本地日志由 routine 排空。
+- **Tailscale**：本机 agent 共享一个节点，节点已在线就不再建第二个主机名；直接给出 `http://<hostname>.<tailnet>.ts.net:<port>` 与 `http://<100.x.x.x>:<port>` 两个地址，默认用 HTTP，除非用户要求否则不加 HTTPS。未安装时安装后用短主机名启动，把登录 URL 发给用户在浏览器里批准，不要向用户要 Tailscale 凭据。
+
+## 坑：清理不是可选打磨
+
+官方指南把这条单独列为坑：带着叙述性注释与防御性死重量的 diff，在评审者眼里就是**没做完**；多出来的代码正是下一个 bug 藏身的地方。如果 diff 感觉发胀，在提交前就说 `deslop it`，不要等评审指出来。
+
+几条相关提醒：
+
+- 注释要单独一遍，而且不要交给写它的 agent；自证式保留清单往往只是「别删」的借口。
+- 给 agent 看的文字门槛比给人看的更高：一句没用的话会变成未来 agent 执行的指令；`/no-prose` 没通过盲测的文字就删，别因为「写得挺好」留着。
+- 清理归清理，别顺手夹带行为变化；重构与清理分开交付，评审者才能相信「零行为变化」。
+
+## 来源
+
+- [官方指南 05 · Build the change and clean the diff](https://github.com/backnotprop/pstack/blob/main/docs/guide/05-build-and-clean.md)
+- [tdd SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/tdd/SKILL.md)
+- [typescript-best-practices SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/typescript-best-practices/SKILL.md)
+- [unslop SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/unslop/SKILL.md)
+- [technical-writing SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md)
+- [no-comments SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/no-comments/SKILL.md)
+- [no-prose SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/no-prose/SKILL.md)
+- [make-bot-ui SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/make-bot-ui/SKILL.md)
+- [Comment Sicko 参考](https://github.com/backnotprop/pstack/blob/main/skills/no-comments/references/comment-sicko.md)

@@ -1,0 +1,69 @@
+---
+title: 24 条原则：用名字掌舵
+description: pstack 把 24 条工程原则做成单规则技能。你不用调用它们，而是在 agent 跑偏时说出名字，一句话把方向拨回来。
+icon: Scale
+updatedAt: "2026-12-26"
+readingTime: 8 分钟
+---
+
+<Callout type="info" title="原则不是用来背的，是用来掌舵的">
+`/poteto-mode` 在每个多步任务开始时读 24 条原则的索引，应用到的每一条都要在回复里点名，并说明它改变了哪个决定。你不需要调用原则；你用它们的名字来掌舵。每个名字背后都是一条 agent 已经读过的完整规则，所以一个短语比一段说明更能精准地改变工作方向。
+</Callout>
+
+## 怎么用名字掌舵
+
+假设 agent 正准备在三个现有适配器旁边再焊一个新适配器：
+
+```text
+用「先减后加」：先把废弃的适配器删掉，再设计剩下的。
+```
+
+假设它因为构建通过就宣称成功：
+
+```text
+用「证明它有效」：跑真实导入流程，给我看写进去的记录。
+```
+
+假设两个并行尝试马上要写同一个分支：
+
+```text
+先分离再串行：给每次尝试各自 worktree，不要加锁。
+```
+
+每个短语都有效，是因为背后的规则足够具体。agent 仍然必须在回复里说明这条规则改变了哪个决定——**只引用原则却不说改变了什么决定，等于只念了名字没应用**。
+
+<Callout type="warn" title="原则怎么被加载">
+原则是单规则技能（`principle-*`），由 `poteto-mode` 在回复中引用。你很少需要直接调用某一条；输入 `/principle-<name>` 仍然可以按需加载一条。每条原则的完整规则在源仓库的 `skills/principle-<name>/SKILL.md`。
+</Callout>
+
+## 24 条原则速览
+
+下面按官方指南的分组列出全部 24 条：每条给一句规则和一句可以直接发的掌舵说法。点「源 SKILL.md」看完整规则。
+
+<PrinciplesGrid lang="zh" />
+
+## 什么时候想起哪一条
+
+| 你看到的情况 | 可以说 |
+| --- | --- |
+| agent 在加抽象、加层、加兼容垫片 | 「用懒惰协议」「先减后加」 |
+| 同一个修复试了两次都栽在同一道检查上 | 「攻击前提：把共享的前提写下来直接验证」 |
+| 两个并行 agent 要写同一个文件 / 分支 | 「先分离再串行：各自 worktree」 |
+| 它说「构建通过 / 测试过了」就宣布完成 | 「用证明它有效：跑真实流程，给我看真实输出」 |
+| 它报了一个漂亮的加速数字 | 「先解释这个数字：限制因素是什么？」 |
+| 它在症状上加了一个守卫 | 「修根因：追到第一次出错的地方」 |
+| 它在写第二遍同样的提醒 | 「把教训编码进结构：加个 lint 或类型」 |
+| 它把大段输出全塞进主线程 | 「守护上下文窗口：批量阅读交给子代理」 |
+| 它停下来问你一个可逆的小决定 | 「可逆的事别问我，做完给我看结果」 |
+
+## 和技能的关系
+
+- 24 条原则本身也是 60 个技能目录的一部分，在[全量技能目录](/zh/docs/reference/skills-catalog/)里可以搜索、筛选。
+- 原则常和具体技能配对出现：`/benchmark-checklist` 是「解释这个数字」的操作版；`/correct` 是「把教训编码进结构」在仓库层面的应用；`/architect` 与 `/arena` 体现「穷尽设计空间」；`/no-comments`、`/unslop`、`/no-prose` 体现「最小化读者负担」。
+- 不用一次记住全部。先扫一遍，下次抓到 agent 做某件「有个名字正好能拦住」的事时，再回来查。
+
+## 来源
+
+- [官方指南 08 · Steer with principle names](https://github.com/backnotprop/pstack/blob/main/docs/guide/08-principles.md)
+- [poteto-mode SKILL.md · Principles](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [skills/principle-*](https://github.com/backnotprop/pstack/tree/main/skills)

@@ -1,0 +1,122 @@
+---
+title: 模型与预算（/setup-pstack）
+description: /setup-pstack 如何探测可用模型、询问推理预算、为 9 个角色映射模型并写出规则文件；含三档预算、Claude Code 映射、重跑与旧规则替换规则。
+icon: SlidersHorizontal
+updatedAt: "2026-12-26"
+readingTime: 10 分钟
+---
+
+<Callout type="info" title="先看交互预览">
+选一档预算（`large` / `medium` / `small`）和写入目标（Cursor / Claude Code / 其他 harness），下面会按 setup-pstack 的映射规则实时生成 `pstack-models.md`（Cursor 是 `.mdc`）。预览不会修改你的磁盘；真正运行时技能会先探测你账号下可用的模型并逐角色让你确认。
+</Callout>
+
+<SetupBudgetSimulator lang="zh" />
+
+## /setup-pstack 做什么
+
+`/setup-pstack` 是 pstack 里唯一会「按你的话自动加载」的技能。它做五件事：
+
+1. **探测可用模型**：列出当前会话里子代理工具能接受的模型（Cursor 的 `Task`、Claude Code 的 `Agent`、OpenCode 的 `task`、Codex 的 `spawn_agent` 等）；如果 harness 有列模型的命令（如 `opencode models`、`pi --list-models`）也会参考。探测不到就请你粘贴可用的模型名。**绝不写入未经确认的 slug**；`inherit-parent` 与 `auto` 永远合法。
+2. **读取当前状态**：如果设置文件已存在，读它的 `# budget` 行与各角色值作为当前选择；否则从技能默认值开始。会顺手清理旧版本留下的角色行与旧默认值（见下文「重跑与旧规则」）。
+3. **问预算、映射、确认**：用结构化提问让你选三档预算之一，按预算调整每个角色的推理档位，列出 9 个角色与模型让你确认或逐项修改。
+4. **校验并写文件**：每个真实 slug 必须在你可用的模型集合里、且不高于 `xhigh`；然后整份覆盖写入对应 harness 的设置文件（幂等，重跑不会叠加）。
+5. **提议两个验证技能**：如果项目还没有验证技能，会提议用 `/create-verification-skill` 生成一个；如果还没有形式化验证技能，会提议用 `/create-formal-verification-skill` 生成一个。各只问一次。
+
+## 三档预算
+
+| 预算 | 标签 | 含义 |
+| --- | --- | --- |
+| `large` | `large — xhigh reasoning` | 技能默认档：不降任何角色的 effort。代码、文案与判断跑 `xhigh`，评审面板与 worker 跑 `high` |
+| `medium` | `medium — high reasoning` | 每个角色的目标推理档从默认降一级：`xhigh → high`，`high → medium` |
+| `small` | `small — medium reasoning` | 每个角色的目标推理档从默认降两级：`xhigh → medium`，`high → low` |
+
+推理档位阶梯是 `xhigh` > `high` > `medium` > `low`；没有任何角色高于 `xhigh`，到底部 `low` 就不再降。预算只改 effort，不改模型家族。
+
+## 9 个角色与默认值
+
+默认值就是 `large` 档（Cursor slug）：
+
+| 角色行名 | 默认（large） | 用在哪 |
+| --- | --- | --- |
+| `feature, refactoring` | `claude-opus-5-5-xhigh-fast` | Feature / Refactoring playbook 委派写代码 |
+| `bug-fix` | `claude-opus-5-5-xhigh-fast` | Bug fix playbook 的实现 |
+| `perf-issue` | `claude-opus-5-5-xhigh-fast` | Perf issue playbook 的实现与测量 |
+| `hillclimb` | `claude-opus-5-5-xhigh-fast` | Hillclimb 每轮尝试 |
+| `judgment and prose` | `claude-opus-5-5-xhigh-fast` | 回复、文档、PR 描述等判断与写作 |
+| `arena runners` | `claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh` | 竞技场并行候选；每个条目一个子代理 |
+| `arena cross-judge pool` | `claude-opus-5-5-high-fast, gemini-4-neon-xhigh` | 竞技场跨厂评委池；只跑一个评委，按顺序尝试与父会话不同厂商的条目 |
+| `swarm workers` | `claude-opus-5-5-high-fast` | 每个 `/swarm` worker 的默认模型，也是验证默认使用的模型 |
+| `interrogate reviewers` | `claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh` | 对抗评审员；每个条目一个对手 |
+
+几条容易忽略的规则：
+
+- **Opus 5.5 永远带 `-fast`**：所有 Opus 5.5 的值都以 `-fast` 结尾。
+- **Fable 5.2 与 Gemini 4 Neon 没有 `-fast`**：不要写 `-fast`。
+- **Gemini 4 Neon 的档位是 `low`–`xhigh`**，没有 `max` 或 `fast`；面板里的 Gemini 条目按自己的默认 `xhigh` 随预算移动：`large` 是 `gemini-4-neon-xhigh`，`medium` 是 `gemini-4-neon-high`，`small` 是 `gemini-4-neon-medium`。
+- **列表角色每个条目启动一个子代理**：`arena runners` 3 个条目就是 3 个候选；`interrogate reviewers` 3 个条目就是 3 个对手。缩短列表就减少子代理数量。
+- **`arena cross-judge pool` 只跑一个评委**：按列表顺序尝试第一个与父会话不同厂商的条目；`inherit-parent` 或 `auto` 永远不参与评判。Fable 与其他 Claude 模型算同一厂商。
+
+## 在 Claude Code 与其他 harness 里怎么写
+
+Cursor 的 slug 把家族、版本、effort 与速度打包成一个名字；其他 harness 的模型命名不同，所以要把每个默认值映射成你的子代理工具接受的形式：
+
+- **保留家族与 effort**：`claude-opus-5-5-xhigh-fast` 在 Claude Code 是 `opus xhigh`，`claude-opus-5-5-high-fast` 是 `opus high`，`claude-fable-5-2-high` 是 `fable high`。
+- **丢掉工具设不了的**：Claude Code 的 `Agent` 工具 `model` 只接受 `opus` / `sonnet` / `haiku` / `fable`，没有 `-fast`。
+- **工具跑不了的家族写 `inherit-parent`**：例如 Claude Code 跑不了 `gemini-*`，所以 `arena runners` 的第三个条目与 `arena cross-judge pool` 的第二个条目都写成 `inherit-parent`。
+- **值写成 `<model> <effort>` 两个字段**：effort 是最后一个词，预算步骤按它移动。Claude Code 的 `large` 档文件是：
+
+```text
+# pstack model configuration. One line per role. Delete a line to fall back to the skill default.
+# `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit the subagent `model` and spawn a general-purpose subagent). Alias entries in a panel list still count toward its fan-out.
+# A value `<model> <effort>`, such as `opus high`, is the subagent tool's model and effort. Pass both on every spawn.
+# defaults: 3
+# budget: large (xhigh)
+feature, refactoring: opus xhigh
+bug-fix: opus xhigh
+perf-issue: opus xhigh
+hillclimb: opus xhigh
+judgment and prose: opus xhigh
+arena runners: fable high, opus high, inherit-parent
+arena cross-judge pool: opus high, inherit-parent
+swarm workers: opus high
+interrogate reviewers: fable high, opus high, inherit-parent
+```
+
+- **Antigravity** 只接受 `inherit` / `flash_lite` / `flash` / `pro` 四个层级，不要写 Cursor slug 或 `agy models` 的 slug；默认可以全部留 `inherit-parent` 让子代理继承会话模型，或按层级覆盖。
+- **Hermes** 没有逐次指定模型的能力；没装 `advanced-delegation` 插件时所有角色都跑父模型，写 `inherit-parent` 并在注释里说明。
+- **其他 harness**：写你的子代理工具接受的模型名与 effort；如果暂时不想逐角色配置，全部写 `inherit-parent` 是合法且省心的起点（此时跨厂评委不会运行）。
+
+## auto 与 inherit-parent 是什么意思
+
+`auto` 和 `inherit-parent` 是同一个意思：**这个角色跑在父会话的模型上**——省略子代理的 `model` 字段，启动一个通用子代理。它们不是模型 slug，永远合法，也不受预算影响。
+
+- 在面板列表里，别名条目仍然计入扇出数量（例如 `arena runners: fable high, opus high, inherit-parent` 仍然会启动 3 个子代理）。
+- `arena cross-judge pool` 里的 `inherit-parent` / `auto` 不会参与评判。
+- 用 Auto 或较便宜模型跑主会话时，把角色设为 `inherit-parent` 可以省 token。
+
+## 重跑与旧规则
+
+- 重跑 `/setup-pstack` 会**保留你改过的角色**（按家族、列表或别名判断），只更新预算与未改动的角色。
+- 旧版本留下的已退役角色行（如 `hardest tasks`、`architect runners`、`reflect tooling`、`why investigators`）会被丢弃并告知你。
+- 面板角色里旧的 Gemini 默认值（`gemini-4-neon-high`，或 `gemini-4-*` 中非 `gemini-4-neon-*` 的条目）会被替换成 `gemini-4-neon-xhigh` 并告知你；其他角色上的 Gemini 4 Neon 是你自己的选择，保留。
+- 没有 `# defaults: 3` 行的旧文件会先做一次迁移：单个 Fable + 单个 Opus + 单个 Gemini 的评委池换成新列表；`# budget: unlimited` 变成 `large`；更老的 `grok-*` 默认值按规则替换。
+- 想恢复某个角色的技能默认值：删掉那一行即可。默认值以后变化时，旧规则里钉住的旧默认值不会自动更新，直到你再跑一次 `/setup-pstack`。
+
+## 省 token 的四个办法
+
+- 重跑 `/setup-pstack` 选更小的预算（`medium` / `small`）或更便宜的模型；「主会话用强模型 + 代码角色用更快更便宜的模型」是好组合。
+- 把角色设为 `auto` / `inherit-parent`，让它跟随主会话模型。
+- 缩短面板列表：每个条目一个子代理。
+- 把 `/poteto-mode` 留给真正需要严谨的任务；小而明显的改动不需要。
+
+## 两个验证技能提议
+
+设置写完后，`/setup-pstack` 会检查项目里有没有能驱动真实 app 的验证技能（`verify-*` 或现有 harness）。没有就提议一次用 `/create-verification-skill` 生成——新手建议答应：能自己检查工作的 agent 会一直做到检查通过，不能的只能把每个结果交回给你手查。这是整份指南里回报最高的一件事。
+
+然后它会检查有没有形式化验证技能，没有就提议一次 `/create-formal-verification-skill`。当代码涉及并发、重试、状态机或解析器，且出错代价高、测试又很难覆盖时再答应；否则以后需要再说。详见[验证与评审](/zh/docs/skills/verify-and-review/)。
+
+## 来源
+
+- [setup-pstack SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/setup-pstack/SKILL.md)
+- [官方指南 01 · Set up pstack](https://github.com/backnotprop/pstack/blob/main/docs/guide/01-setup.md)
+- [docs/harness/claude-code.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/claude-code.md) · [antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md) · [hermes.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/hermes.md)

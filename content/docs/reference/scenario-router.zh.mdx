@@ -1,0 +1,33 @@
+---
+title: 场景选技能（交互路由）
+description: 「我该用哪个 skill？」把 /poteto-help 的路由表做成交互版：36 个场景，点一下拿到推荐技能、可复制的示例 prompt 与完整用法入口，附 8 条排错对照。
+icon: Compass
+updatedAt: "2026-12-26"
+readingTime: 5 分钟
+---
+
+<Callout type="info" title="这是 /poteto-help 路由表的交互版">
+在真实会话里，你也可以直接输入 `/poteto-help 你的问题`（Claude Code 是 `/pstack:poteto-help`，Codex 是 `$poteto-help`）。它只回答、不启动工作：给你一条可以发送的 prompt 和来源链接，因为一次 pstack 运行会花真实 token，由你决定什么时候发。
+</Callout>
+
+<ScenarioSkillPicker lang="zh" variant="full" />
+
+## 怎么用这个页面
+
+1. 在搜索框输入你此刻的处境或技能名（如「评审」「性能」「/how」），或者点一个分组筛选。
+2. 在左侧列表点最接近的场景，右侧会显示推荐技能、它做什么、一条可以直接复制的示例 prompt，以及完整用法与源 `SKILL.md` 的链接。
+3. 如果拿不准，先看页面底部的「跑歪了？8 个常见症状的修法」；还是不确定就直接问 `/poteto-help`。
+
+## 几条容易混淆的边界
+
+- `/how` 讲代码现在做什么；`/why` 讲为什么是这样；`/teach` 跑其中一个或两个，再把结果讲明白。
+- `/arena` 给每个 worker 同一个 brief，再挑一个 base 融合最好的部分；`/swarm` 把工作切成切片或赛跑，汇总成一份报告。
+- `/interrogate` 评审 diff；`/blast-radius` 找 diff 之外可能被破坏的地方，并证明让改动安全的那一个事实。
+- `/recall` 跨最近的会话重建上下文；`/ketchup` 只补看这个会话自你上次发言后的变化；接手某个具体会话或分支是 Session pickup playbook。
+- `/figure-it-out` 为一次大型或无人值守的工作设计严谨的运行；Autonomous run playbook 把一个任务驱向完成条件。
+- `/correct` 从反复出现的 agent 错误出发，把修复编码进仓库；`/no-prose` 自上而下审计现有文档、规则与技能，删掉通不过盲测消融的文字。
+
+## 来源
+
+- [poteto-help SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/SKILL.md)
+- [官方指南 10 · Recipes and pitfalls](https://github.com/backnotprop/pstack/blob/main/docs/guide/10-recipes-and-pitfalls.md)

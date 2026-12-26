@@ -1,0 +1,95 @@
+---
+title: pstack 是什么
+description: 认识 pstack 的来历、60 个技能 / 22 个 playbook / 24 条原则的组成、它和普通 prompt 的区别，以及它不包含什么。
+icon: Sparkles
+updatedAt: "2026-12-26"
+readingTime: 7 分钟
+---
+
+<Callout type="info" title="非官方社区教程">
+本站与 [backnotprop/pstack](https://github.com/backnotprop/pstack) 作者及 Cursor 无隶属关系。本页整理自源仓库 README 与官方指南第 1 章，原文链接见页尾。
+</Callout>
+
+## 一句话版本
+
+pstack 是 Poteto 在 Cursor 每天用来交付高质量代码的同一套工程技能。它把「先读懂、再设计、小步实现、用真实产物证明、把教训留下」这些工程纪律，写成 agent 可以直接执行的技能与 playbook。
+
+源仓库 [backnotprop/pstack](https://github.com/backnotprop/pstack) 是 [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) 的独立同步镜像（MIT 协议），由 Poteto 编写、backnotprop 维护同步。它不绑定 Cursor：pstack 就是一组纯文本的 Agent Skills（`skills/<name>/SKILL.md`），`npx skills add backnotprop/pstack` 可以装进 Claude Code、Codex、Pi、Cursor、OpenCode、Antigravity、Hermes Agent 以及其他支持 Agent Skills 的 harness。
+
+## 里面有什么
+
+| 组成 | 数量 | 说明 |
+| --- | --- | --- |
+| 入口与配置技能 | 3 个 | `poteto-mode`（总调度）、`setup-pstack`（模型与预算）、`poteto-help`（帮你选技能） |
+| 功能技能 | 33 个 | 按场景分为：理解与表达、设计与规划、实现与清理、验证与评审、复盘与改进 |
+| 原则技能 | 24 条 | 每条只讲一条规则的单规则技能（`principle-*`），由 `poteto-mode` 在回复中引用 |
+| Playbook | 22 个 | `poteto-mode/playbooks/` 下的步骤清单，不是独立技能，没有 slash 命令 |
+
+> 36 个功能技能 = 3 个入口与配置 + 33 个场景技能；加上 24 条原则，一共 **60 个技能目录**。
+
+按场景看这 33 个技能：
+
+- **理解与表达（8）**：`how`、`why`、`teach`、`recall`、`in-your-own-words`、`ketchup`、`ketchup-video`、`bro`
+- **设计与规划（4）**：`architect`、`sharpen`、`reframe`、`figure-it-out`
+- **实现与清理（7）**：`tdd`、`typescript-best-practices`、`unslop`、`technical-writing`、`no-comments`、`no-prose`、`make-bot-ui`
+- **验证与评审（10）**：`arena`、`swarm`、`interrogate`、`blast-radius`、`create-verification-skill`、`maintain-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`statechart`、`benchmark-checklist`
+- **复盘与改进（4）**：`reflect`、`correct`、`automate-me`、`show-me-your-work`
+
+完整清单与每个技能的说明见[全量技能目录](/zh/docs/reference/skills-catalog/)。
+
+## 它怎么运转
+
+1. **你给目标和验收标准**。不用列技能名，也不用写规格书。说清哪里不对或想要什么，再加一个能通过或失败的检查。
+2. **`/poteto-mode` 匹配 playbook**。它从 22 个 playbook 里选一个（Bug fix、Feature、Investigation、Refactoring、Perf issue、Babysit、Shipping 等），把步骤抄进待办清单。
+3. **按步骤调用技能**。例如 Bug fix 会先复现、二分定位、跨函数边界时调用 `architect`、用 `tdd` 落失败测试、最后走「开 PR」playbook；评审时可能调用 `interrogate` 或 `arena`。
+4. **原则在回复里被引用**。`poteto-mode` 在任务开始时读 24 条原则的索引，应用到的每一条都要在回复里点名，并说明它改变了哪个决定。
+5. **子代理按角色选模型**。`/setup-pstack` 写出的规则文件为 9 个角色（功能、缺陷修复、性能、爬坡、判断与文案、竞技场候选、跨厂评委池、swarm worker、对抗评审员）指定模型与推理档位。
+6. **用真实产物收尾**。「能编译」不算证据：跑真实流程、读实际写进去的值、看 diff 或截图才算。
+
+## 和直接发一条普通 prompt 的区别
+
+| | 普通 prompt | pstack |
+| --- | --- | --- |
+| 谁负责工程纪律 | 你自己：要记得先复现、先读懂、别乱重构、要验证 | playbook 与原则把纪律写死，每步照做 |
+| 你说什么 | 常常要写清步骤、点名工具 | 说目标 + 验收标准 + 已知线索 + 真实约束 |
+| 多模型 | 通常一个模型从头做到尾 | 评审面板、竞技场、对抗评审可让不同厂商模型参与 |
+| 验证 | 容易停在「测试过了 / 能编译」 | 「证明它有效」原则要求对真实产物验证 |
+| 经验沉淀 | 留在聊天记录里 | `/reflect` 改技能，`/correct` 把重复错误变成仓库里的检查 |
+
+## 它不是什么
+
+- **不是模型**：pstack 用你 harness 里已有的模型；`/setup-pstack` 只是决定每个角色用哪个。
+- **不包含 `/deslop`、`control-cli`、`control-ui`**：它们属于另一个插件 `cursor-team-kit`。没有 `/deslop` 时，`poteto-mode` 会让你在提交前自己重读 diff 清 slop。
+- **不包含 `/loop`**：它是 Cursor 与 Claude Code 的内建命令（Antigravity 用 `schedule`），不是 pstack 技能；`autonomous-run` playbook 会使用它。
+- **不包含 `/create-skill`**：Cursor 内建；其他 harness 用 Anthropic 的 `skill-creator` 或按 [agentskills.io](https://agentskills.io) 的 Agent Skills 格式。
+- **没有 `/orchestrate`**：如果 slash 菜单里出现它，是别的插件提供的。
+- **没有规划技能**：pstack 认为最好的规格是代码。Cursor 的 Plan Mode 可以和它配合；确实要书面计划时，在 `/poteto-mode` 里说「turn this design into a plan」，会走 Multi-phase plan playbook。
+- **不是官方产品**：本站是非官方社区教程；pstack 本身是 Poteto 的个人开源项目。
+
+## 支持的 harness
+
+| Harness | 安装方式 | 调用写法 |
+| --- | --- | --- |
+| Cursor | 聊天里 `/add-plugin pstack`，或 skills CLI | `/poteto-mode` |
+| Claude Code | 插件市场 `cursor/plugins`，或 skills CLI | `/pstack:poteto-mode` |
+| Codex | skills CLI | `$poteto-mode` |
+| Antigravity | `agy plugin install ...`，或 skills CLI | `/pstack:poteto-mode` 或 `/poteto-mode` |
+| Hermes Agent | `hermes skills install ...`，或从克隆加载 | 说「use the **poteto-mode** skill」 |
+| OpenCode / Pi / 其他 | skills CLI | `/poteto-mode` 或按 harness 规则 |
+
+每种 harness 的具体命令、模型设置文件位置与 Cursor 专属功能的跳过规则，见[安装与 harness 适配](/zh/docs/getting-started/install-and-harness/)。
+
+## 如果只记住一件事
+
+```text
+/poteto-mode 导出在重试途中会写重复行。先复现，再修复并验证。
+```
+
+「先复现」是真实约束，不是客套；可检查的完成标准是路由信号。`/poteto-mode` 会匹配到 Bug fix playbook，把步骤抄进待办，并在对应步骤调用需要的技能。
+
+## 来源
+
+- [pstack README](https://github.com/backnotprop/pstack/blob/main/README.md)
+- [官方指南 01 · Set up pstack](https://github.com/backnotprop/pstack/blob/main/docs/guide/01-setup.md)
+- [poteto-mode SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/SKILL.md)
+- [poteto-help SKILL.md](https://github.com/backnotprop/pstack/blob/main/skills/poteto-help/SKILL.md)
