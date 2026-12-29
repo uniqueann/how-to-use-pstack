@@ -24,7 +24,7 @@ Unlike the source repository's English README and guide, this site is bilingual 
 
 ## Operating Context
 
-Content is compiled from the source repository `backnotprop/pstack` (standalone mirror of `cursor/plugins/pstack`, MIT), synced at commit `8b6f0a1` (2026-12-24): `docs/guide/*` (10 chapters), `docs/harness/*`, `README.md`, 60 `skills/*/SKILL.md` files, and 22 `skills/poteto-mode/playbooks/*.md` files. The site is built statically (`out/`) and deployed to Cloudflare Pages; search is a static Orama index at `/api/search.json`.
+Content is compiled from the source repository `backnotprop/pstack` (standalone mirror of `cursor/plugins/pstack`, MIT), synced at commit `d15665c` (2026-12-28): `docs/guide/*` (10 chapters), `docs/harness/*`, `README.md`, 60 `skills/*/SKILL.md` files, and 22 `skills/poteto-mode/playbooks/*.md` files. The site is built statically (`out/`) and deployed to Cloudflare Pages; search is a static Orama index at `/api/search.json`.
 
 ## Capabilities and Constraints
 
@@ -43,7 +43,7 @@ Content is compiled from the source repository `backnotprop/pstack` (standalone 
 
 ## Evidence on Hand
 
-- Source content: `/tmp/pstack-src` clone of `backnotprop/pstack` at `8b6f0a1`; local mirror under `~/.claude/skills/`.
+- Source content: `/tmp/pstack-src` clone of `backnotprop/pstack` at `d15665c`; local mirror under `~/.claude/skills/`.
 - Reference implementation: `~/vibecoding/how-to-use-mira` (same stack, bilingual routing, static search, Cloudflare Pages deployment).
 - No testimonials, user counts, or performance benchmarks exist; none are shown.
 
