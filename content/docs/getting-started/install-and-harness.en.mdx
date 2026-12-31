@@ -2,7 +2,7 @@
 title: Install & harnesses
 description: Generate install commands for your harness — Cursor, Claude Code, Codex, Antigravity, Hermes Agent, OpenCode, Pi, and other Agent Skills harnesses — plus the dependency table and Cursor-only skip rules.
 icon: Download
-updatedAt: "2026-12-26"
+updatedAt: "2026-12-31"
 readingTime: 9 min
 ---
 
@@ -75,7 +75,7 @@ npx skills add backnotprop/pstack
 
 On a standalone install, if Antigravity’s built-in `/swarm` takes precedence, read `<pstack>/skills/swarm/SKILL.md` directly, or use the plugin install to get `/pstack:swarm`.
 
-Antigravity maps models differently from other harnesses: `invoke_subagent` accepts only four tiers — `inherit`, `flash_lite`, `flash`, `pro` — so **never write Cursor slugs**. Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. Full mapping: [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md).
+Antigravity maps models differently from other harnesses: `invoke_subagent` accepts only four tiers — `inherit`, `flash_lite`, `flash`, `pro` — so **never write Cursor slugs**. Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. For todo lists, use `update_steps` for 3–12 imperative steps paired with `update_focus` to show live status while multi-step tools or background subagents run; if the checklist has fewer than 3 or more than 12 items, keep it in your reply and update it at each phase. Full mapping: [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md).
 
 ### Hermes Agent
 

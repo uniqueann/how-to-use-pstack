@@ -126,9 +126,9 @@ export const HARNESSES: Harness[] = [
     zhTagline: '插件或独立技能二选一，避开内建 /swarm',
     enTagline: 'Plugin or standalone skills; avoids the built-in /swarm',
     zhNote:
-      '`invoke_subagent` 只接受四个模型层级：`inherit`、`flash_lite`、`flash`、`pro`（不写 Cursor slug）。面板不会保证跨厂评委。`/loop` 对应 `schedule`；`AskQuestion` 对应 `ask_question`；`control-ui` 用内建 `browser` 子代理。详细映射见仓库 `docs/harness/antigravity.md`。',
+      '`invoke_subagent` 只接受四个模型层级：`inherit`、`flash_lite`、`flash`、`pro`（不写 Cursor slug）。面板不会保证跨厂评委。`/loop` 对应 `schedule`；`AskQuestion` 对应 `ask_question`；`control-ui` 用内建 `browser` 子代理；待办清单用 `update_steps`（3–12 步）搭配 `update_focus` 在多步工具或后台子代理运行时显示实时状态（不足 3 条或多于 12 条时留在回复里按阶段更新）。详细映射见仓库 `docs/harness/antigravity.md`。',
     enNote:
-      '`invoke_subagent` accepts only four model tiers: `inherit`, `flash_lite`, `flash`, `pro` (never write Cursor slugs). Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. Full mapping: `docs/harness/antigravity.md`.',
+      '`invoke_subagent` accepts only four model tiers: `inherit`, `flash_lite`, `flash`, `pro` (never write Cursor slugs). Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. Todo lists use `update_steps` (3–12 steps) paired with `update_focus` for live status while multi-step tools or background subagents run (otherwise keep the checklist in your reply and update it at each phase). Full mapping: `docs/harness/antigravity.md`.',
     methods: [
       {
         id: 'plugin',

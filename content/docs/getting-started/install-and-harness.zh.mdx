@@ -2,7 +2,7 @@
 title: 安装与 harness 适配
 description: 按你的 harness 生成安装命令：Cursor、Claude Code、Codex、Antigravity、Hermes Agent、OpenCode、Pi 及其他 Agent Skills harness，含依赖表与 Cursor 专属功能的跳过规则。
 icon: Download
-updatedAt: "2026-12-26"
+updatedAt: "2026-12-31"
 readingTime: 9 分钟
 ---
 
@@ -75,7 +75,7 @@ npx skills add backnotprop/pstack
 
 独立安装时如果 Antigravity 自带的 `/swarm` 抢了优先级，直接读 `<pstack>/skills/swarm/SKILL.md`，或改用插件安装得到 `/pstack:swarm`。
 
-Antigravity 的模型映射与其他 harness 不同：`invoke_subagent` 只接受四个层级 `inherit`、`flash_lite`、`flash`、`pro`，**不要写 Cursor slug**；面板不保证跨厂评委；`/loop` 对应 `schedule`，`AskQuestion` 对应 `ask_question`，`control-ui` 用内建 `browser` 子代理。完整映射见 [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md)。
+Antigravity 的模型映射与其他 harness 不同：`invoke_subagent` 只接受四个层级 `inherit`、`flash_lite`、`flash`、`pro`，**不要写 Cursor slug**；面板不保证跨厂评委；`/loop` 对应 `schedule`，`AskQuestion` 对应 `ask_question`，`control-ui` 用内建 `browser` 子代理；待办清单用 `update_steps`（3–12 步的清单），并与 `update_focus` 搭配在多步工具或后台子代理运行时显示实时状态，条目不足 3 或多于 12 时留在回复里按阶段更新。完整映射见 [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md)。
 
 ### Hermes Agent
 
