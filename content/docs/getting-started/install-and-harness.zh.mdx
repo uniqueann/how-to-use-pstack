@@ -2,7 +2,7 @@
 title: 安装与 harness 适配
 description: 按你的 harness 生成安装命令：Cursor、Claude Code、Codex、Antigravity、Hermes Agent、OpenCode、Pi 及其他 Agent Skills harness，含依赖表与 Cursor 专属功能的跳过规则。
 icon: Download
-updatedAt: "2026-12-31"
+updatedAt: "2027-01-01"
 readingTime: 9 分钟
 ---
 
@@ -65,7 +65,7 @@ Codex 会忽略 `disable-model-invocation: true`，所以镜像给每个受影�
 agy plugin install https://github.com/backnotprop/pstack
 ```
 
-也可以把仓库放进 `.agents/plugins/`（工作区）或 `~/.gemini/config/plugins/`（全局），Antigravity 直接读取根目录 `plugin.json`。插件会注册内置技能与 `comment-sicko` agent，并避开 Antigravity 内建的 `/swarm` 命令。
+也可以把仓库放进 `.agents/plugins/`（工作区）或 `~/.gemini/config/plugins/`（全局），Antigravity 直接读取根目录 `plugin.json`。插件会注册内置技能，并把 `comment-sicko` 加载为只读 agent（没有编辑或 shell 工具）；`poteto-agent` 与 `comment-sicko` 按下文的子代理规则派生，同时避开 Antigravity 内建的 `/swarm` 命令。
 
 独立技能安装（技能写成 `/<name>`）：
 
@@ -75,7 +75,7 @@ npx skills add backnotprop/pstack
 
 独立安装时如果 Antigravity 自带的 `/swarm` 抢了优先级，直接读 `<pstack>/skills/swarm/SKILL.md`，或改用插件安装得到 `/pstack:swarm`。
 
-Antigravity 的模型映射与其他 harness 不同：`invoke_subagent` 只接受四个层级 `inherit`、`flash_lite`、`flash`、`pro`，**不要写 Cursor slug**；面板不保证跨厂评委；`/loop` 对应 `schedule`，`AskQuestion` 对应 `ask_question`，`control-ui` 用内建 `browser` 子代理；待办清单用 `update_steps`（3–12 步的清单），并与 `update_focus` 搭配在多步工具或后台子代理运行时显示实时状态，条目不足 3 或多于 12 时留在回复里按阶段更新。完整映射见 [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md)。
+Antigravity 的模型映射与其他 harness 不同：`invoke_subagent` 只接受四个层级 `inherit`、`flash_lite`、`flash`、`pro`，**不要写 Cursor slug**；面板不保证跨厂评委；`/loop` 对应 `schedule`，`AskQuestion` 对应 `ask_question`，`control-ui` 用内建 `browser` 子代理；待办清单用 `update_steps`（3–12 步的清单），并与 `update_focus` 搭配在多步工具或后台子代理运行时显示实时状态，条目不足 3 或多于 12 时留在回复里按阶段更新；`comment-sicko` 在插件安装下由 Antigravity 以只读方式加载（没有文件编辑或 shell 工具），所以 `TypeName: "comment-sicko"` 删不了注释——始终用 `TypeName: "self"` 派生，并把 `<pstack>/skills/no-comments/references/comment-sicko.md` 原文贴进 prompt，再附上范围。完整映射见 [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md)。
 
 ### Hermes Agent
 

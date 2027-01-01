@@ -12,7 +12,7 @@
 
 ## 这个站点是什么
 
-一份中英双语（中文默认，`/zh` 与 `/en`）的 pstack 教学站，内容整理自源仓库的 10 章官方指南、README、`docs/harness/*`、60 个 `SKILL.md` 与 22 个 playbook（同步提交 `dc8edf6`，2026-12-29）：
+一份中英双语（中文默认，`/zh` 与 `/en`）的 pstack 教学站，内容整理自源仓库的 10 章官方指南、README、`docs/harness/*`、60 个 `SKILL.md` 与 22 个 playbook（同步提交 `b5c32a3`，2026-12-31）：
 
 - **落地页**：一句话定位、安装命令一键复制、为什么 pstack、四步上手（内嵌安装命令生成器与预算模拟器）、60 技能地图预览、场景选技能、FAQ。
 - **文档区（17 篇 × 2 语言）**：起步（是什么 / 安装与 harness 适配 / 模型与预算）、核心（`/poteto-mode` 与 22 个 playbook）、按场景分组的 5 篇技能详解、24 条原则、实战（配方与避坑 / 过夜运行 / 多阶段计划）、交互速查。
@@ -82,7 +82,7 @@ src/app/api/search.json/      静态搜索索引
 
 ## 内容同步
 
-内容以 [backnotprop/pstack](https://github.com/backnotprop/pstack) 为准，当前同步提交 `dc8edf6`（2026-12-29）。源仓库更新后，对照 `docs/guide/*`、`docs/harness/*`、`skills/*/SKILL.md` 与 `skills/poteto-mode/playbooks/*` 更新 `content/docs/` 与 `src/data/` 即可；页面底部与每张技能卡都保留了源文件链接。
+内容以 [backnotprop/pstack](https://github.com/backnotprop/pstack) 为准，当前同步提交 `b5c32a3`（2026-12-31）。源仓库更新后，对照 `docs/guide/*`、`docs/harness/*`、`skills/*/SKILL.md` 与 `skills/poteto-mode/playbooks/*` 更新 `content/docs/` 与 `src/data/` 即可；页面底部与每张技能卡都保留了源文件链接。
 
 ## 开源协议 / License
 

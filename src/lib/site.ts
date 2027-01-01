@@ -9,14 +9,14 @@ export const SOURCE_TREE_URL = `${SOURCE_REPO_URL}/blob/main`;
 export const SOURCE_RAW_URL = `${SOURCE_REPO_URL}/raw/main`;
 
 /** 本站同步的 pstack 源仓库提交 */
-export const SOURCE_COMMIT = 'dc8edf6';
-export const SOURCE_DATE = '2026-12-29';
+export const SOURCE_COMMIT = 'b5c32a3';
+export const SOURCE_DATE = '2026-12-31';
 
 /** 上游原始仓库（Cursor 插件仓） */
 export const UPSTREAM_URL = 'https://github.com/cursor/plugins/tree/main/pstack';
 
 export const SITE_URL = 'https://how-to-use-pstack.pages.dev';
-export const LAST_UPDATED = '2026-12-31';
+export const LAST_UPDATED = '2027-01-01';
 export const LICENSE_URL = 'https://opensource.org/licenses/MIT';
 
 export const INSTALL_COMMAND = 'npx skills add backnotprop/pstack';

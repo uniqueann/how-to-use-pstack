@@ -126,16 +126,16 @@ export const HARNESSES: Harness[] = [
     zhTagline: '插件或独立技能二选一，避开内建 /swarm',
     enTagline: 'Plugin or standalone skills; avoids the built-in /swarm',
     zhNote:
-      '`invoke_subagent` 只接受四个模型层级：`inherit`、`flash_lite`、`flash`、`pro`（不写 Cursor slug）。面板不会保证跨厂评委。`/loop` 对应 `schedule`；`AskQuestion` 对应 `ask_question`；`control-ui` 用内建 `browser` 子代理；待办清单用 `update_steps`（3–12 步）搭配 `update_focus` 在多步工具或后台子代理运行时显示实时状态（不足 3 条或多于 12 条时留在回复里按阶段更新）。详细映射见仓库 `docs/harness/antigravity.md`。',
+      '`invoke_subagent` 只接受四个模型层级：`inherit`、`flash_lite`、`flash`、`pro`（不写 Cursor slug）。面板不会保证跨厂评委。`/loop` 对应 `schedule`；`AskQuestion` 对应 `ask_question`；`control-ui` 用内建 `browser` 子代理；待办清单用 `update_steps`（3–12 步）搭配 `update_focus` 在多步工具或后台子代理运行时显示实时状态（不足 3 条或多于 12 条时留在回复里按阶段更新）。`comment-sicko` 在插件安装下由 Antigravity 以只读方式加载（无编辑或 shell 工具），`TypeName: "comment-sicko"` 删不了注释；始终用 `TypeName: "self"` 派生，并把 `<pstack>/skills/no-comments/references/comment-sicko.md` 原文贴进 prompt，再附上范围。详细映射见仓库 `docs/harness/antigravity.md`。',
     enNote:
-      '`invoke_subagent` accepts only four model tiers: `inherit`, `flash_lite`, `flash`, `pro` (never write Cursor slugs). Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. Todo lists use `update_steps` (3–12 steps) paired with `update_focus` for live status while multi-step tools or background subagents run (otherwise keep the checklist in your reply and update it at each phase). Full mapping: `docs/harness/antigravity.md`.',
+      '`invoke_subagent` accepts only four model tiers: `inherit`, `flash_lite`, `flash`, `pro` (never write Cursor slugs). Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. Todo lists use `update_steps` (3–12 steps) paired with `update_focus` for live status while multi-step tools or background subagents run (otherwise keep the checklist in your reply and update it at each phase). Antigravity loads `comment-sicko` as a read-only plugin agent (without edit or shell tools), so `TypeName: "comment-sicko"` cannot delete comments; always spawn `TypeName: "self"` with `<pstack>/skills/no-comments/references/comment-sicko.md` verbatim, then the scope. Full mapping: `docs/harness/antigravity.md`.',
     methods: [
       {
         id: 'plugin',
         zhLabel: '插件安装（推荐）',
         enLabel: 'Install as a plugin (recommended)',
-        zhDesc: '在 `agy` 里安装为插件，技能写成 `/pstack:<name>`。插件还会注册内置技能，并避开 Antigravity 内建的 `/swarm` 命令。',
-        enDesc: 'Installs as a plugin in `agy`; skills are written `/pstack:<name>`. It registers bundled skills and avoids collision with Antigravity’s built-in `/swarm`.',
+        zhDesc: '在 `agy` 里安装为插件，技能写成 `/pstack:<name>`。插件还会注册内置技能、把 `comment-sicko` 加载为只读 agent（没有编辑或 shell 工具），并避开 Antigravity 内建的 `/swarm` 命令。',
+        enDesc: 'Installs as a plugin in `agy`; skills are written `/pstack:<name>`. It registers bundled skills, loads `comment-sicko` as a read-only agent (without edit or shell tools), and avoids collision with Antigravity’s built-in `/swarm`.',
         commands: ['agy plugin install https://github.com/backnotprop/pstack'],
         zhNote:
           '也可以把仓库放进 `.agents/plugins/`（工作区）或 `~/.gemini/config/plugins/`（全局），Antigravity 直接读取根目录 `plugin.json`。',

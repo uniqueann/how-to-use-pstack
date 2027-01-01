@@ -2,7 +2,7 @@
 title: Install & harnesses
 description: Generate install commands for your harness — Cursor, Claude Code, Codex, Antigravity, Hermes Agent, OpenCode, Pi, and other Agent Skills harnesses — plus the dependency table and Cursor-only skip rules.
 icon: Download
-updatedAt: "2026-12-31"
+updatedAt: "2027-01-01"
 readingTime: 9 min
 ---
 
@@ -65,7 +65,7 @@ Plugin install (recommended; skills are written `/pstack:<name>`):
 agy plugin install https://github.com/backnotprop/pstack
 ```
 
-You can also place the repo in `.agents/plugins/` (workspace) or `~/.gemini/config/plugins/` (global); Antigravity reads the root `plugin.json` directly. The plugin registers bundled skills and the `comment-sicko` agent, and avoids collision with Antigravity’s built-in `/swarm`.
+You can also place the repo in `.agents/plugins/` (workspace) or `~/.gemini/config/plugins/` (global); Antigravity reads the root `plugin.json` directly. The plugin registers bundled skills and loads `comment-sicko` as a read-only agent (without edit or shell tools); spawn `poteto-agent` and `comment-sicko` as the subagent rules below say, and it avoids collision with Antigravity’s built-in `/swarm`.
 
 Standalone skill install (skills are written `/<name>`):
 
@@ -75,7 +75,7 @@ npx skills add backnotprop/pstack
 
 On a standalone install, if Antigravity’s built-in `/swarm` takes precedence, read `<pstack>/skills/swarm/SKILL.md` directly, or use the plugin install to get `/pstack:swarm`.
 
-Antigravity maps models differently from other harnesses: `invoke_subagent` accepts only four tiers — `inherit`, `flash_lite`, `flash`, `pro` — so **never write Cursor slugs**. Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. For todo lists, use `update_steps` for 3–12 imperative steps paired with `update_focus` to show live status while multi-step tools or background subagents run; if the checklist has fewer than 3 or more than 12 items, keep it in your reply and update it at each phase. Full mapping: [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md).
+Antigravity maps models differently from other harnesses: `invoke_subagent` accepts only four tiers — `inherit`, `flash_lite`, `flash`, `pro` — so **never write Cursor slugs**. Panels don’t guarantee a cross-vendor judge. `/loop` maps to `schedule`, `AskQuestion` to `ask_question`, and `control-ui` to the built-in `browser` subagent. For todo lists, use `update_steps` for 3–12 imperative steps paired with `update_focus` to show live status while multi-step tools or background subagents run; if the checklist has fewer than 3 or more than 12 items, keep it in your reply and update it at each phase. Antigravity loads the plugin-bundled `comment-sicko` read-only (without file-edit or shell tools), so `TypeName: "comment-sicko"` cannot delete comments — always spawn `TypeName: "self"` with `<pstack>/skills/no-comments/references/comment-sicko.md` verbatim, then the scope. Full mapping: [docs/harness/antigravity.md](https://github.com/backnotprop/pstack/blob/main/docs/harness/antigravity.md).
 
 ### Hermes Agent
 
